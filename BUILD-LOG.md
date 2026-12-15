@@ -38,4 +38,11 @@ What this file is for: the buildathon asks for a working demo and a walkthrough 
 
 **Finding — latency:** Nexus Auto first token is ~1.2–1.5 s, which on a phone line shows up as a pause before each reply. Mitigations in place: the assistant listens first (no welcome greeting, so it answers a menu or a "hello?" without dead air), conditional "Mm-hm." filler when a person is mid-explanation, and `[WAIT]` during hold music. A dedicated fast Fireworks model (not available on the Nexus pass) would cut this further.
 
-**Next:** real phone call through the borrowed Twilio number (cloudflared tunnel → `/demo/voice` as the number's Voice URL), then the demo video.
+**Real-call debugging (same day):**
+- Pushed the repo to https://github.com/haodaz/call4me (MIT).
+- **Finding — self-calls:** Twilio rejects a call where To and From are the same number (error 21266). The account has one number, so the "borrowed number = caller ID = demo hotline" plan can't work with one number. Elodie chose: first test by calling her own phone; a second number (~$1.15/month) stays an option for the full demo hotline.
+- **First real call to her phone:** connected (Twilio: answered by human, 5 s), then dropped. Cause found with a raw WebSocket probe: after the 101 upgrade, the server wrote a second `HTTP/1.1 400` onto the same socket. Two `WebSocketServer` instances (`/ws`, `/demo-ws`) were each attached to the HTTP server with a `path`; the one whose path didn't match aborted the handshake the other had just accepted. **Fix:** both servers use `noServer: true` and one `upgrade` handler routes by path. Also removed `MachineDetection` from the outbound call (not needed with ConversationRelay) and added HTTP + WS lifecycle logging.
+- Verified after the fix with a fake ConversationRelay client on `/ws`: setup → prompt "Hello? Who is this?" → the assistant answered in character ("Hi Elodie, this is an AI assistant calling on behalf of Elodie…"). Simulated call still passes.
+- **Finding — cloudflared quick tunnels:** re-provisioning is rate-limited (HTTP 429) and a fresh hostname takes minutes to route (error 1033 / 530 at first). Keep one tunnel alive for the whole demo session.
+
+**Next:** retry the real call to Elodie's phone through the fixed server, then the demo video.
