@@ -12,6 +12,14 @@ import { voiceTwiml, menuTwiml, repTwiml, repSystemPrompt, escapeXml } from './d
 import { createCall, getCall, listCalls, updateCall, addTimeline, subscribe } from './store.js';
 
 const app = express();
+app.use((req, res, next) => {
+  const started = Date.now();
+  res.on('finish', () => {
+    if (req.path === '/healthz' || req.path === '/api/calls' || req.path.startsWith('/api/calls/')) return;
+    console.log(`[http] ${req.method} ${req.path} -> ${res.statusCode} (${Date.now() - started} ms)`);
+  });
+  next();
+});
 app.use(express.urlencoded({ extended: false }));
 app.use(express.json({ limit: '200kb' }));
 
@@ -223,9 +231,14 @@ app.get('/demo/hold.wav', (_req, res) => res.type('audio/wav').sendFile(path.joi
 
 const server = http.createServer(app);
 
-// 1) Our AI caller on the outbound call.
-const wss = new WebSocketServer({ server, path: '/ws' });
+// Two WebSocket endpoints share this HTTP server (/ws = our AI caller on the
+// outbound call, /demo-ws = the simulated rep). They must NOT each attach their
+// own `upgrade` listener with a `path` option: ws answers a mismatched path with
+// an HTTP 400 on the same socket, which corrupts the connection the other
+// server just upgraded. So both run with `noServer` and we route the upgrade.
+const wss = new WebSocketServer({ noServer: true });
 wss.on('connection', (ws) => {
+  console.log('[ws] connection opened');
   let session = null;
   let callId = null;
   let firstSilenceTimer = null;
@@ -312,7 +325,8 @@ wss.on('connection', (ws) => {
     }
   });
 
-  ws.on('close', () => {
+  ws.on('close', (code) => {
+    console.log(`[ws] closed (${code}) callId=${callId}`);
     clearTimeout(firstSilenceTimer);
     clearInterval(tick);
     if (session) session.end();
@@ -332,7 +346,14 @@ async function endFromAssistant(callId) {
 }
 
 // 2) The simulated institution's support rep ("Dana") on the demo hotline.
-const demoWss = new WebSocketServer({ server, path: '/demo-ws' });
+const demoWss = new WebSocketServer({ noServer: true });
+
+server.on('upgrade', (req, socket, head) => {
+  const pathname = new URL(req.url, 'http://localhost').pathname;
+  if (pathname === '/ws') wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
+  else if (pathname === '/demo-ws') demoWss.handleUpgrade(req, socket, head, (ws) => demoWss.emit('connection', ws, req));
+  else socket.destroy();
+});
 demoWss.on('connection', (ws) => {
   let system = repSystemPrompt({ queue: 'tech', company: config.demo.company });
   let messages = [];

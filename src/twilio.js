@@ -31,7 +31,7 @@ async function twilioGet(path) {
 /** Place an outbound call. Twilio fetches `url` (our /twiml) when the other side answers. */
 export async function createCall({ to, from, url, statusCallback, timeout = 35 }) {
   if (!from) throw new Error('TWILIO_PHONE_NUMBER missing in .env.local — that is the number Call 4 Me dials from');
-  const form = { To: to, From: from, Url: url, Timeout: String(timeout), MachineDetection: 'DetectMessageEnd' };
+  const form = { To: to, From: from, Url: url, Timeout: String(timeout) };
   if (statusCallback) {
     form.StatusCallback = statusCallback;
     form.StatusCallbackEvent = 'initiated ringing answered completed';
