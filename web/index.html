@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Call 4 Me — the calls you'd rather not make, made for you</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <div class="mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg>
+      </div>
+      <div>
+        <div class="name">Call 4 Me</div>
+        <div class="tag">The calls you'd rather not make — an AI makes them for you.</div>
+      </div>
+    </div>
+    <div class="health" id="health"></div>
+  </header>
+
+  <main>
+    <!-- 1 · Compose ------------------------------------------------------ -->
+    <section id="view-compose" class="view">
+      <div class="compose-card">
+        <label class="big-label" for="request">What call do you need made?</label>
+        <textarea id="request" rows="4" placeholder="Tell it in your own words: who to call, what you need, and anything it must not share."></textarea>
+        <div class="chips" id="examples">
+          <button class="chip" data-example="My internet has been down since Monday. Call Northstar Internet at +1 332 237 2143, get a repair appointment and a credit for the days it was out. My account number is 4471-2290 and my name is Elodie. Don't give my date of birth.">Internet is down — book a repair &amp; get a credit</button>
+          <button class="chip" data-example="Call Northstar Internet at +1 332 237 2143 about my bill. I want the late fee taken off. My account number is 4471-2290. Don't share my date of birth or card number.">Get a late fee removed</button>
+          <button class="chip" data-example="Cancel my gym membership at +1 415 555 0100. Ask for written confirmation and a reference number. My member number is G-88213.">Cancel a membership</button>
+        </div>
+        <div class="row">
+          <div class="field">
+            <label for="to">Phone number (if not in your note)</label>
+            <input id="to" type="tel" placeholder="+1 332 237 2143" autocomplete="off" />
+          </div>
+          <button id="btn-plan" class="primary">Plan my call →</button>
+        </div>
+        <div class="fine">You'll see the plan first — what it will say and what it will never share — before anything is dialed.</div>
+        <div id="compose-error" class="error hidden"></div>
+      </div>
+      <div id="recent" class="recent"></div>
+    </section>
+
+    <!-- 2 · Brief (confirm before dialing) ------------------------------- -->
+    <section id="view-brief" class="view hidden">
+      <div class="brief-head">
+        <div class="eyebrow">Step 2 of 3 · Confirm before anything is dialed</div>
+        <h1>Here's the call I'll make</h1>
+      </div>
+      <div id="brief-body"></div>
+      <div class="brief-actions">
+        <button id="btn-back" class="ghost">← Change request</button>
+        <button id="btn-edit" class="ghost">Edit details</button>
+        <button id="btn-simulate" class="ghost" title="A free rehearsal with a simulated hotline — no real phone line">Try a simulated call (free)</button>
+        <button id="btn-dial" class="primary big">Looks right — call now</button>
+      </div>
+      <div id="brief-error" class="error hidden"></div>
+    </section>
+
+    <!-- 3 · Live call ----------------------------------------------------- -->
+    <section id="view-live" class="view hidden">
+      <div class="live-card">
+        <div class="live-head">
+          <div class="live-state">
+            <span class="dot" id="live-dot"></span>
+            <div>
+              <div class="live-status" id="live-status">Dialing…</div>
+              <div class="muted" id="live-to"></div>
+            </div>
+          </div>
+          <div class="timer" id="live-timer">0:00</div>
+          <button id="btn-hangup" class="danger">End call</button>
+        </div>
+        <div id="hold-banner" class="hold-banner hidden">
+          <span class="eq"><i></i><i></i><i></i></span>
+          <span id="hold-text">Waiting on the line — the assistant stays quiet until someone speaks.</span>
+        </div>
+        <div class="goal-line"><span class="goal-label">Goal</span><span id="live-goal"></span></div>
+        <div id="live-transcript" class="transcript"></div>
+        <div class="live-foot muted" id="live-foot">Live transcript · the assistant introduces itself as an AI calling on your behalf</div>
+      </div>
+    </section>
+
+    <!-- 4 · Report -------------------------------------------------------- -->
+    <section id="view-report" class="view hidden">
+      <div id="report-body"></div>
+      <div class="brief-actions">
+        <button id="btn-new" class="primary">Make another call</button>
+        <button id="btn-again" class="ghost">Call them again</button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">Call 4 Me never pretends to be you, never shares what you didn't approve, and tells you when someone asked for more.</footer>
+  <script src="app.js" type="module"></script>
+</body>
+</html>
