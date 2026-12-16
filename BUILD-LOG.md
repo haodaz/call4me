@@ -146,4 +146,19 @@ Elodie confirmed the test number; started a fresh cloudflared quick tunnel (the 
 
 **Not yet tested on a real call:** a non-English call (e.g. `zh-CN` with the Google voice).
 
+
+
+---
+
+## 2026-12-17 — visual refresh: from "AI-built demo" to a lifestyle brand
+
+Elodie: MVP works; make the visuals and intro page feel like something for ordinary young people — a lifestyle product, not a quick AI build.
+
+- **Look & feel**: warm cream background (#F7F2E8), ink (#16151B), electric periwinkle (#5B4BFF) plus orange / lime / butter / blush accents; display type **Bricolage Grotesque** with **Instrument Serif** italic accents; pill buttons, ink-outlined cards with offset "sticker" shadows, circular ink-and-lime AI avatar, ink-outlined composer.
+- **Home page rebuilt**: eyebrow chip ("Your phone-call concierge"), big headline "The calls you'd rather not make — *handled.*", lede, input card with hint + CTA; hand-drawn SVG hero (a phone showing the repair-booking chat: "my internet's been down since Monday" → "Pressed 2 ✓" → "Repair booked Thursday 1–5 PM · $12 credit" → "Ticket NS-48213" → "Report ready ✓", plus "on hold? handled." and "you: back to life ✿" stickers); scrolling ink marquee ("Press 1 for billing ✦ Hold music, handled ✦ …"); "For the calls you keep putting off" — three coloured cards; "Three steps. Zero hold music."; a dark "Built for the nervous." note; follow-ups strip, status line, recent conversations/calls below.
+- **Everywhere else**: palette tokens flow through chat, brief card, live panel, report, history, settings, About you, How it works; chat empty state gets the italic accent ("What call do you need *made*?"); favicon recoloured.
+- **Phone**: hero stacks (headline 34–38 px, art under the copy), marquee edges, sticker shadows smaller; 390 px screenshots show no overflow.
+
+**Verified:** desktop screenshots of home (top + lower sections), chat, empty chat, About; phone screenshots (390×844) of home and About; `scrollWidth` = 390 on phone.
+
 **Next:** real call to the demo hotline number (menu + hold + rep), try a Chinese call, then the demo video.

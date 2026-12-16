@@ -198,6 +198,7 @@ function showMain(route) {
   state.route = route;
   for (const r of VIEWS) $(`view-${r}`).classList.toggle('hidden', r !== route);
   $('main').classList.toggle('chat-mode', route === 'chat');
+  $('main').classList.toggle('home-mode', route === 'home');
   for (const a of document.querySelectorAll('.rail-item')) a.classList.toggle('active', a.dataset.route === route);
   if (route !== 'chat') hidePanel(true);
   if (route !== 'chat') document.title = route === 'report' ? 'Call report · Call 4 Me' : "Call 4 Me — the calls you'd rather not make, made for you";
@@ -568,7 +569,7 @@ function renderMessages() {
   if (!chat.messages.length) {
     box.innerHTML = `<div class="chat-empty">
       <div class="ai-avatar big">AI</div>
-      <h2>What call do you need made?</h2>
+      <h2>What call do you need <em>made</em>?</h2>
       <p class="muted">Tell me who to call, what you want, and anything it must never share. I'll draft the plan and show it here for you to confirm.</p>
     </div>`;
     return;
