@@ -22,7 +22,7 @@ Reply with ONLY a JSON object, no prose, no code fences, with exactly these keys
   "mustAsk": ["things the assistant must get before the call ends, e.g. 'the appointment date and time window'", "a reference or ticket number", "the credit amount"],
   "approvedInfo": [{"label": "Account number", "value": "4471-2290"}],
   "neverShare": ["date of birth", "social security number", "card or bank numbers"],
-  "opening": "one natural spoken sentence the assistant says when a person answers: it must say it is an AI assistant calling on behalf of ${who}, and state the purpose",
+  "opening": "one natural spoken sentence the assistant says when a person answers: it must say it is an AI assistant calling on behalf of ${who} (it may give its name as Milo), and state the purpose",
   "notes": "anything else the assistant should know: preferences, flexibility, tone, time constraints"
 }
 

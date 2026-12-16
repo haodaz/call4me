@@ -683,3 +683,88 @@ h1, h2, .brand-name, .brief-callee, .report-headline, .live-status, .chat-empty 
   .composer { box-shadow: 3px 3px 0 var(--ink); border-radius: 20px; }
   .app-panel { border-radius: 22px 22px 0 0; }
 }
+
+
+/* ======================================================================
+   Landing (static marketing page) vs workbench home; Milo; quick cards
+   ====================================================================== */
+.shell.landing-mode .rail, .shell.landing-mode .rail-overlay { display: none !important; }
+body.landing-mode .mbar, body.landing-mode .rail-overlay { display: none !important; }
+.main.landing-mode { max-width: none; margin: 0; padding: 0; }
+.landing { background: var(--bg); }
+.land-nav { display: flex; align-items: center; gap: 18px; max-width: 1180px; margin: 0 auto; padding: 18px 28px; }
+.land-brand { display: flex; align-items: center; gap: 10px; text-decoration: none; flex: 1; }
+.land-brand b { font-family: var(--font-display); font-size: 18px; letter-spacing: -.01em; }
+.land-links { display: flex; gap: 22px; }
+.land-links a { text-decoration: none; font-size: 14px; font-weight: 600; color: #45424E; }
+.land-links a:hover { color: var(--accent); }
+.land-body { max-width: 1120px; margin: 0 auto; padding: 10px 32px 64px; }
+.landing-cta { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+.landing-trust { font-size: 13px; color: var(--muted); }
+.landing-end { text-align: center; margin: 72px auto 0; max-width: 660px; }
+.landing-end h2 { font-size: 40px; letter-spacing: -.03em; line-height: 1.05; margin: 0 0 20px; font-weight: 800; }
+.landing-end h2 em { font-family: var(--font-serif); font-style: italic; font-weight: 400; color: var(--accent); }
+.landing-fine { margin: 16px 0 0; font-size: 12.5px; color: var(--muted); }
+
+/* workbench home */
+.wb-home { max-width: 780px; margin: 0 auto; padding-top: 26px; text-align: center; }
+.wb-home h1 { font-size: 42px; line-height: 1.08; letter-spacing: -.03em; margin: 0 0 10px; font-weight: 800; }
+.wb-home h1 em { font-family: var(--font-serif); font-style: italic; font-weight: 400; color: var(--accent); letter-spacing: 0; }
+.wb-lede { margin: 0 auto 22px; font-size: 16px; }
+.wb-home .launch-input { display: flex; flex-direction: column; background: #fff; border: 1.5px solid var(--ink); border-radius: 24px; box-shadow: 5px 5px 0 var(--ink); padding: 16px 16px 14px 18px; text-align: left; max-width: 640px; margin: 0 auto; }
+.wb-home .launch-input:focus-within { box-shadow: 5px 5px 0 var(--accent); }
+.wb-home #home-input { width: 100%; border: none; outline: none; resize: none; font-size: 16px; line-height: 1.55; background: transparent; min-height: 74px; }
+.wb-home .launch-input .primary { align-self: auto; margin: 0; }
+.wb-home .prompt-label { text-align: left; max-width: 640px; margin: 24px auto 10px; }
+.wb-home .prompts { max-width: 640px; margin: 0 auto; grid-template-columns: 1fr 1fr; gap: 10px; }
+.wb-home .prompt { border: 1.5px solid var(--ink); background: #fff; border-radius: 18px; padding: 12px 14px; text-align: left; box-shadow: 3px 3px 0 var(--ink); transition: transform .12s, box-shadow .12s; }
+.wb-home .prompt:hover { transform: translate(-2px, -2px); box-shadow: 5px 5px 0 var(--ink); border-color: var(--ink); }
+.wb-home .prompt.p1 { background: var(--accent-soft); }
+.wb-home .prompt.p2 { background: var(--amber-soft); }
+.wb-home .prompt.p3 { background: var(--green-soft); }
+.wb-home .prompt.p4 { background: var(--red-soft); }
+.wb-home .prompt.p5 { background: #FFFDF8; }
+.wb-home .prompt b { display: block; font-family: var(--font-display); font-weight: 700; font-size: 14.5px; margin-bottom: 2px; }
+.wb-home .prompt span { display: block; font-size: 12.5px; color: #55525E; line-height: 1.4; }
+.wb-home .prompts .prompt:last-child { grid-column: auto; }
+.wb-home .prompts .prompt:nth-child(odd):last-child { grid-column: 1 / -1; }
+.wb-home .followups-strip, .wb-home .home-status { text-align: left; }
+.wb-home .desk { text-align: left; }
+
+/* Milo avatar */
+.milo { display: inline-block; width: 30px; height: 30px; flex: none; border-radius: 50%; overflow: hidden; vertical-align: middle; }
+.milo svg { display: block; }
+.milo.brief-av { width: 42px; height: 42px; }
+.milo.lg { width: 66px; height: 66px; }
+.msg.assistant .milo { margin-top: 2px; }
+
+/* chat empty state with quick cards */
+.chat-empty { padding: 34px 20px 20px; }
+.chat-empty .milo.lg { display: block; margin: 0 auto 12px; }
+.chat-empty .eyebrow { margin-bottom: 6px; }
+.chat-empty h2 { font-size: 26px; margin: 0 0 8px; }
+.chat-empty .muted { max-width: 460px; margin: 0 auto; font-size: 14px; }
+.quick-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 24px auto 0; max-width: 580px; text-align: left; }
+.quick-card { border: 1.5px solid var(--ink); background: #fff; border-radius: 18px; padding: 12px 14px; text-align: left; box-shadow: 3px 3px 0 var(--ink); transition: transform .12s, box-shadow .12s; }
+.quick-card:hover { transform: translate(-2px, -2px); box-shadow: 5px 5px 0 var(--ink); }
+.quick-card b { display: block; font-family: var(--font-display); font-weight: 700; font-size: 14.5px; margin-bottom: 2px; color: var(--ink); }
+.quick-card span { font-size: 12.5px; color: #55525E; line-height: 1.4; display: block; }
+.quick-card.p1 { background: var(--accent-soft); }
+.quick-card.p2 { background: var(--amber-soft); }
+.quick-card.p3 { background: var(--green-soft); }
+.quick-card.p4 { background: var(--red-soft); }
+
+@media (max-width: 980px) {
+  .land-nav { padding: 14px 16px; }
+  .land-links { display: none; }
+  .land-body { padding: 6px 14px 44px; }
+  .landing-end h2 { font-size: 30px; }
+  .wb-home { padding-top: 12px; }
+  .wb-home h1 { font-size: 33px; }
+}
+@media (max-width: 640px) {
+  .wb-home .prompts, .quick-cards { grid-template-columns: 1fr; }
+  .wb-home .launch-input { box-shadow: 4px 4px 0 var(--ink); }
+  .wb-home .prompt, .quick-card { box-shadow: 2px 2px 0 var(--ink); }
+  .landing-cta .primary, .landing-cta .ghost { width: 100%; text-align: center; }
+}

@@ -161,4 +161,19 @@ Elodie: MVP works; make the visuals and intro page feel like something for ordin
 
 **Verified:** desktop screenshots of home (top + lower sections), chat, empty chat, About; phone screenshots (390×844) of home and About; `scrollWidth` = 390 on phone.
 
+
+
+---
+
+## 2026-12-17, later — landing split, modern new-chat, and Milo (the assistant's persona)
+
+Elodie's steer: the lifestyle page is a static marketing page parallel to the workbench (enter the workbench by clicking in); "New chat" should look like a modern AI new chat (conversation area + quick cards); and the AI needs a face — a persona.
+
+- **Landing vs workbench**: `#/` is now a standalone marketing page (own top nav: brand · Why it exists · How it works · "Open the workbench →"; no workbench rail or mobile bar) — hero + marquee + why cards + steps + "Built for the nervous" + closing CTA. The workbench lives behind it: `#/app` is the workbench home (input + quick cards + follow-ups + status + recent conversations/calls), with the rail (Home → `#/app`, brand → landing).
+- **New chat**: rail "New chat" (and mobile +) goes to `#/chat/new` → creates a conversation and opens it: Milo's face, "Milo · your call concierge", "Hi, I'm Milo. What call do you need *made*?", and four quick cards (same set as the workbench home, rendered from one `QUICK` list) — tap one and it sends.
+- **Milo** (`src/persona.js`): the assistant's name and voice — "calm, warm and a little playful, never pushy". Chat system prompt introduces him; the phone-caller prompt says "You are Milo, the Call 4 Me AI phone assistant" and the brief's opening line may say "Hi, I'm Milo, an AI assistant calling on behalf of …"; UI shows a sticker avatar (ink circle, lime face, butter sparkle) in messages, the brief card, the empty chat, the hero sticker and the composer placeholder ("Message Milo…").
+- Fixed a bug found in testing: `findLanguage('en-US')` compared case-sensitively and returned null → `draft_brief` failed; now case-insensitive.
+
+**Verified:** landing at `#/` (desktop + 390 px, no rail/mobile bar), workbench home at `#/app`, New chat → Milo empty state with 4 quick cards → tap card → brief card with Milo's opening line ("Hi, this is Milo, an AI assistant calling on behalf of Elodie…"); phone screenshots show no overflow.
+
 **Next:** real call to the demo hotline number (menu + hold + rep), try a Chinese call, then the demo video.

@@ -32,6 +32,25 @@ const dayLabel = (iso) => {
 };
 const outcomeLabel = (o) => ({ done: 'Done', partial: 'Partly done', not_done: 'Not done', no_answer: 'No answer' }[o] || o);
 
+const QUICK = [
+  { cls: 'p1', title: 'Internet down — repair & credit', sub: 'Call Northstar, book a technician and get money back', text: "My internet has been down since Monday. Call Northstar Internet at +1 332 237 2143, get a repair appointment and a credit for the days it was out. My account number is 4471-2290 and my name is Elodie. Don't give my date of birth." },
+  { cls: 'p2', title: 'What calls did I make?', sub: 'Look up your history and open a report', text: 'What calls did I make? Show me the latest one and its report.' },
+  { cls: 'p3', title: 'Is my phone service connected?', sub: 'Check Twilio, the calling number and the tunnel', text: 'Is my phone service connected? Check Twilio and my calling number.' },
+  { cls: 'p4', title: 'What should I take care of today?', sub: 'Let it read your follow-ups and suggest the next calls', text: 'What should I take care of today? Look at what you know about me and my follow-ups, and suggest the calls worth making.' },
+  { cls: 'p5', title: 'Change my name', sub: 'Tell it who the assistant says it is calling for', text: 'Change the name the assistant calls for to Elodie.' },
+];
+
+/** Milo — the Call 4 Me assistant's face. */
+function miloAvatar(cls = '') {
+  return `<span class="milo ${cls}" role="img" aria-label="Milo, your Call 4 Me assistant"><svg viewBox="0 0 40 40" width="100%" height="100%"><circle cx="20" cy="20" r="20" fill="#16151B"/><circle cx="14" cy="18.5" r="2.6" fill="#C8F169"/><circle cx="26" cy="18.5" r="2.6" fill="#C8F169"/><path d="M13.2 25c1.8 2.6 4.2 3.9 6.8 3.9s5-1.3 6.8-3.9" fill="none" stroke="#C8F169" stroke-width="2.6" stroke-linecap="round"/><path d="M31.5 7.5l1.2 2.6 2.6 1.2-2.6 1.2-1.2 2.6-1.2-2.6-2.6-1.2 2.6-1.2z" fill="#FFD86B"/></svg></span>`;
+}
+
+function renderQuickPrompts() {
+  const box = $('home-prompts') || $('home-prompts');
+  if (!box) return;
+  box.innerHTML = QUICK.map((q, i) => `<button class="prompt ${q.cls}" data-home-quick="${i}"><b>${esc(q.title)}</b><span>${esc(q.sub)}</span></button>`).join('');
+}
+
 const state = {
   route: 'home',
   chat: null,
@@ -192,13 +211,17 @@ document.addEventListener('click', async (e) => {
 
 // ----------------------------------------------------------------- router --
 
-const VIEWS = ['home', 'chat', 'report', 'history', 'settings', 'profile', 'about'];
+const VIEWS = ['landing', 'home', 'chat', 'report', 'history', 'settings', 'profile', 'about'];
 
 function showMain(route) {
   state.route = route;
+  const landing = route === 'landing';
   for (const r of VIEWS) $(`view-${r}`).classList.toggle('hidden', r !== route);
   $('main').classList.toggle('chat-mode', route === 'chat');
   $('main').classList.toggle('home-mode', route === 'home');
+  $('main').classList.toggle('landing-mode', landing);
+  shell.classList.toggle('landing-mode', landing);
+  document.body.classList.toggle('landing-mode', landing);
   for (const a of document.querySelectorAll('.rail-item')) a.classList.toggle('active', a.dataset.route === route);
   if (route !== 'chat') hidePanel(true);
   if (route !== 'chat') document.title = route === 'report' ? 'Call report · Call 4 Me' : "Call 4 Me — the calls you'd rather not make, made for you";
@@ -211,6 +234,10 @@ function router() {
   const param = rest.join('/');
   closeRailMobile();
 
+  if (route === 'chat' && param === 'new') {
+    createNewChat();
+    return;
+  }
   if (route === 'chat' && param) {
     showMain('chat');
     loadChat(param);
@@ -222,7 +249,9 @@ function router() {
     return;
   }
   state.chatId = null;
-  if (!route || route === 'home') {
+  if (!route) {
+    showMain('landing');
+  } else if (route === 'app') {
     showMain('home');
     loadHealth();
     loadHome();
@@ -244,6 +273,16 @@ function router() {
 window.addEventListener('hashchange', router);
 
 // ------------------------------------------------------------------- home --
+
+async function createNewChat() {
+  try {
+    const res = await fetch('/api/chats', { method: 'POST' });
+    const data = await res.json();
+    location.replace(`#/chat/${data.id}`);
+  } catch {
+    location.hash = '#/app';
+  }
+}
 
 async function startChatWith(text) {
   text = String(text || '').trim();
@@ -269,9 +308,23 @@ $('home-input').addEventListener('keydown', (e) => {
     $('home-send').click();
   }
 });
-for (const p of document.querySelectorAll('.prompt')) {
-  p.addEventListener('click', () => startChatWith(p.dataset.prompt));
-}
+document.addEventListener('click', (e) => {
+  const hp = e.target.closest('[data-home-quick]');
+  if (hp) {
+    startChatWith(QUICK[Number(hp.dataset.homeQuick)].text);
+    return;
+  }
+  const qc = e.target.closest('[data-quick]');
+  if (qc) {
+    if (!state.streaming) sendMessage(QUICK[Number(qc.dataset.quick)].text);
+    return;
+  }
+  const sc = e.target.closest('[data-scroll]');
+  if (sc) {
+    e.preventDefault();
+    document.getElementById(sc.dataset.scroll)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+});
 
 function callItem(c) {
   const badge = c.outcome
@@ -554,7 +607,7 @@ function messageEl(m) {
   }
   if (!inner.trim()) return '';
   return `<div class="msg assistant">
-    <div class="ai-avatar">AI</div>
+    ${miloAvatar()}
     <div class="ai-body">${inner}</div>
   </div>`;
 }
@@ -568,9 +621,13 @@ function renderMessages() {
   }
   if (!chat.messages.length) {
     box.innerHTML = `<div class="chat-empty">
-      <div class="ai-avatar big">AI</div>
-      <h2>What call do you need <em>made</em>?</h2>
+      ${miloAvatar('lg')}
+      <div class="eyebrow">Milo · your call concierge</div>
+      <h2>Hi, I'm Milo. What call do you need <em>made</em>?</h2>
       <p class="muted">Tell me who to call, what you want, and anything it must never share. I'll draft the plan and show it here for you to confirm.</p>
+      <div class="quick-cards">
+        ${QUICK.slice(0, 4).map((q, i) => `<button class="quick-card ${q.cls}" data-quick="${i}"><b>${esc(q.title)}</b><span>${esc(q.sub)}</span></button>`).join('')}
+      </div>
     </div>`;
     return;
   }
@@ -589,7 +646,7 @@ function addLiveAssistant() {
   $('chat-msgs').insertAdjacentHTML(
     'beforeend',
     `<div class="msg assistant" id="live-msg">
-      <div class="ai-avatar">AI</div>
+      ${miloAvatar()}
       <div class="ai-body"><div class="ai-err"></div></div>
     </div>`
   );
@@ -831,7 +888,7 @@ function briefCardHtml(card) {
       : '';
   return `<div class="bcard ${esc(st)}" data-card="brief">
     <div class="bcard-head">
-      <div class="brief-avatar">AI</div>
+      ${miloAvatar('brief-av')}
       <div class="bcard-who">
         <div class="brief-callee">${esc(b.callee || 'Call')}</div>
         <div class="brief-num">${b.to ? esc(prettyPhone(b.to)) : '<span class="warn">no number yet — edit to add one</span>'}${b.language && b.language !== 'en-US' ? ` · <span class="lang-tag">${esc(b.languageName || b.language)}</span>` : ''}</div>
@@ -1311,5 +1368,6 @@ $('btn-test-twilio').addEventListener('click', async () => {
 
 // ------------------------------------------------------------------ boot --
 
+renderQuickPrompts();
 router();
 loadHealth();

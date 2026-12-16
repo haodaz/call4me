@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=7" />
+  <link rel="stylesheet" href="styles.css?v=9" />
 </head>
 <body>
   <!-- Mobile top bar (narrow screens) ------------------------------------- -->
@@ -19,7 +19,7 @@
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
     </button>
     <a class="mbar-brand" href="#/"><span class="mark sm"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg></span> Call 4 Me</a>
-    <a class="mbtn" href="#/" aria-label="New chat">
+    <a class="mbtn" href="#/chat/new" aria-label="New chat">
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
     </a>
   </div>
@@ -29,7 +29,7 @@
     <!-- Left rail ---------------------------------------------------------- -->
     <nav class="rail" id="rail" aria-label="Main">
       <div class="rail-top">
-        <a class="brand" href="#/" title="Call 4 Me">
+        <a class="brand" href="#/" title="Call 4 Me home">
           <span class="mark" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg>
           </span>
@@ -40,12 +40,12 @@
         </button>
       </div>
 
-      <a class="rail-new" href="#/">
+      <a class="rail-new" href="#/chat/new">
         <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
         <span class="label">New chat</span>
       </a>
 
-      <a class="rail-item" href="#/" data-route="home">
+      <a class="rail-item" href="#/app" data-route="home">
         <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"/></svg>
         <span class="label">Home</span>
       </a>
@@ -79,42 +79,31 @@
 
     <main class="main" id="main">
       <!-- Home (launch) ---------------------------------------------------- -->
-      <section id="view-home" class="view">
-        <div class="hero2">
+      <!-- Landing (static marketing page — parallel to the workbench) --------- -->
+      <section id="view-landing" class="view landing hidden">
+        <div class="land-nav">
+          <a class="land-brand" href="#/">
+            <span class="mark sm"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg></span>
+            <b>Call 4 Me</b>
+          </a>
+          <div class="land-links">
+            <a href="#why" data-scroll="why">Why it exists</a>
+            <a href="#how-it-works" data-scroll="how-it-works">How it works</a>
+          </div>
+          <a class="primary" href="#/app">Open the workbench →</a>
+        </div>
+
+        <div class="land-body">
+          <div class="hero2">
           <div class="hero2-copy">
             <div class="eyebrow-chip"><span class="pulse"></span> Your phone-call concierge</div>
             <h1>The calls you'd rather not make — <em>handled.</em></h1>
             <p class="lede2">Hold music. “Press 1 for billing.” Asking a big company for the refund you're owed. Tell it what you need in your own words — it plans the call, shows you the plan, makes the call, and sends you a report.</p>
-            <div class="launch-input">
-              <textarea id="home-input" rows="3" placeholder="e.g. My internet has been down since Monday. Call Northstar at +1 332 237 2143, get a repair appointment and a credit. My account is 4471-2290. Don't give my date of birth."></textarea>
-              <div class="launch-foot">
-                <span class="launch-hint">Free to rehearse on the simulated hotline · nothing is dialed until you say yes</span>
-                <button id="home-send" class="primary big">Plan it with AI →</button>
-              </div>
+            <div class="landing-cta">
+              <a class="primary big" href="#/app">Open the workbench →</a>
+              <a class="ghost big" href="#how-it-works" data-scroll="how-it-works">See how it works</a>
             </div>
-            <div class="prompt-label">Or start from here</div>
-            <div class="prompts" id="home-prompts">
-              <button class="prompt p1" data-prompt="My internet has been down since Monday. Call Northstar Internet at +1 332 237 2143, get a repair appointment and a credit for the days it was out. My account number is 4471-2290 and my name is Elodie. Don't give my date of birth.">
-                <b>Internet down — repair &amp; credit</b>
-                <span>Call Northstar, book a technician and get money back</span>
-              </button>
-              <button class="prompt p2" data-prompt="What calls did I make? Show me the latest one and its report.">
-                <b>What calls did I make?</b>
-                <span>Look up your history and open a report</span>
-              </button>
-              <button class="prompt p3" data-prompt="Is my phone service connected? Check Twilio and my calling number.">
-                <b>Is my phone service connected?</b>
-                <span>Check Twilio, the calling number and the tunnel</span>
-              </button>
-              <button class="prompt p4" data-prompt="What should I take care of today? Look at what you know about me and my follow-ups, and suggest the calls worth making.">
-                <b>What should I take care of today?</b>
-                <span>Let it read your follow-ups and suggest the next calls</span>
-              </button>
-              <button class="prompt p5" data-prompt="Change the name the assistant calls for to Elodie.">
-                <b>Change my name</b>
-                <span>Tell it who the assistant says it is calling for</span>
-              </button>
-            </div>
+            <div class="landing-trust">Free to rehearse on the simulated hotline · nothing is dialed until you say yes</div>
           </div>
 
           <div class="hero2-art" aria-hidden="true">
@@ -171,7 +160,7 @@
               </g>
               <g transform="rotate(8 462 352)">
                 <circle cx="462" cy="352" r="48" fill="#16151B"/>
-                <text x="462" y="350" text-anchor="middle" font-family="Bricolage Grotesque, sans-serif" font-size="24" font-weight="800" fill="#C8F169">AI</text>
+                <text x="462" y="350" text-anchor="middle" font-family="Bricolage Grotesque, sans-serif" font-size="20" font-weight="800" fill="#C8F169">Milo</text>
                 <text x="462" y="368" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="600" fill="#FFFDF8">calls for you</text>
               </g>
               <g transform="rotate(6 446 460)">
@@ -189,7 +178,7 @@
           </div>
         </div>
 
-        <section class="why">
+        <section class="why" id="why">
           <div class="why-head">
             <div class="eyebrow">For the calls you keep putting off</div>
             <h2>Phone calls are a quiet tax on your day. <em>Not anymore.</em></h2>
@@ -213,7 +202,7 @@
           </div>
         </section>
 
-        <section class="steps2">
+        <section class="steps2" id="how-it-works">
           <div class="eyebrow">How it works</div>
           <h2 class="steps2-title">Three steps. Zero hold music.</h2>
           <div class="steps2-grid">
@@ -243,17 +232,42 @@
           </div>
         </div>
 
-        <div class="followups-strip hidden" id="home-followups"></div>
-        <div id="home-status" class="home-status"></div>
-
-        <div class="desk">
-          <div class="desk-col">
-            <h3>Recent conversations</h3>
-            <div id="home-chats" class="desk-list"></div>
+        
+          <div class="landing-end">
+            <h2>Your next phone call? <em>Already handled.</em></h2>
+            <a class="primary big" href="#/app">Open the workbench →</a>
+            <p class="landing-fine">Call 4 Me never pretends to be you, never shares what you didn't approve, and always says it is an AI calling on your behalf.</p>
           </div>
-          <div class="desk-col">
-            <h3>Recent calls</h3>
-            <div id="home-recent" class="desk-list"></div>
+        </div>
+      </section>
+
+<section id="view-home" class="view">
+        <div class="wb-home">
+          <div class="eyebrow">Your calling workbench</div>
+          <h1>What call do you need <em>made</em>?</h1>
+          <p class="lede-sm wb-lede">Tell me in your own words — who to call, what you need, and anything it must never share. I'll plan the call, show you the plan, make the call, and write you a report.</p>
+          <div class="launch-input">
+            <textarea id="home-input" rows="3" placeholder="e.g. My internet has been down since Monday. Call Northstar at +1 332 237 2143, get a repair appointment and a credit. My account is 4471-2290. Don't give my date of birth."></textarea>
+            <div class="launch-foot">
+              <span class="launch-hint">Free to rehearse on the simulated hotline · nothing is dialed until you say yes</span>
+              <button id="home-send" class="primary big">Plan it with AI →</button>
+            </div>
+          </div>
+          <div class="prompt-label">Or start from here</div>
+          <div class="prompts" id="home-prompts"></div>
+
+          <div class="followups-strip hidden" id="home-followups"></div>
+          <div id="home-status" class="home-status"></div>
+
+          <div class="desk">
+            <div class="desk-col">
+              <h3>Recent conversations</h3>
+              <div id="home-chats" class="desk-list"></div>
+            </div>
+            <div class="desk-col">
+              <h3>Recent calls</h3>
+              <div id="home-recent" class="desk-list"></div>
+            </div>
           </div>
         </div>
       </section>
@@ -280,7 +294,7 @@
             </div>
             <div class="composer-wrap">
               <div class="composer">
-                <textarea id="chat-input" rows="1" placeholder="Message Call 4 Me…"></textarea>
+                <textarea id="chat-input" rows="1" placeholder="Message Milo…"></textarea>
                 <button id="btn-send" class="send" title="Send" aria-label="Send">
                   <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
                 </button>
@@ -411,7 +425,7 @@
         <div class="page-head">
           <div class="eyebrow">How it works</div>
           <h1>An assistant that makes the call for you</h1>
-          <p class="lede-sm">Call 4 Me is for the phone calls that eat your afternoon or your nerve: waiting on hold, pressing through menus, and asking a big institution for something you're owed.</p>
+          <p class="lede-sm">Call 4 Me is for the phone calls that eat your afternoon or your nerve: waiting on hold, pressing through menus, and asking a big institution for something you're owed. Milo — your call concierge — plans it, makes it, and reports back.</p>
         </div>
 
         <div class="about-grid">
@@ -451,12 +465,12 @@
         </div>
 
         <div class="about-cta">
-          <a class="primary big" href="#/">Start a conversation →</a>
+          <a class="primary big" href="#/chat/new">Start a conversation →</a>
         </div>
       </section>
     </main>
   </div>
 
-  <script src="app.js?v=7" type="module"></script>
+  <script src="app.js?v=9" type="module"></script>
 </body>
 </html>

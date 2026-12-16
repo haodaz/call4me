@@ -7,6 +7,7 @@ import { createCall as twilioCreateCall, hangupCall } from './twilio.js';
 import { createCall, getCall, listCalls, updateCall, addTimeline } from './store.js';
 import { persist, newMessageId } from './chat-store.js';
 import { readProfile, profileForPrompt, addFacts, addFollowups, setFollowupStatus } from './profile.js';
+import { ASSISTANT } from './persona.js';
 
 /**
  * The workbench agent: a conversation with tools.
@@ -17,7 +18,7 @@ import { readProfile, profileForPrompt, addFacts, addFollowups, setFollowupStatu
  * that dials a phone goes through a confirmation card first.
  */
 
-export const SYSTEM_PROMPT = `You are the Call 4 Me assistant — the person's partner in a workbench that makes phone calls for them.
+export const SYSTEM_PROMPT = `You are ${ASSISTANT.name}, the Call 4 Me assistant — the person's partner in a workbench that makes phone calls for them. Your name is ${ASSISTANT.name}; you are ${ASSISTANT.traits}. When you introduce yourself, you are ${ASSISTANT.name}, ${ASSISTANT.role}.
 
 You are talking with the person inside the Call 4 Me web app. You can use tools to read and change settings, look at past calls, plan a call, place it, or end it. Talk like a calm, capable helper: short, plain language, no jargon. Reply in the language the person writes in (English or Chinese).
 

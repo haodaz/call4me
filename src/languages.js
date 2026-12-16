@@ -20,7 +20,9 @@ export const CALL_LANGUAGES = [
 ];
 
 export function findLanguage(code) {
-  return CALL_LANGUAGES.find((l) => l.code === String(code || '').toLowerCase() || l.code.split('-')[0] === String(code || '').toLowerCase()) || null;
+  const c = String(code || '').trim().toLowerCase();
+  if (!c) return null;
+  return CALL_LANGUAGES.find((l) => l.code.toLowerCase() === c || l.code.split('-')[0].toLowerCase() === c) || null;
 }
 
 /** Attributes for the <ConversationRelay> tag for this language. */
