@@ -1,0 +1,408 @@
+import { config, logUsage } from './config.js';
+import { chatWithTools } from './llm.js';
+import { draftBrief, normalizePhone, prettyPhone } from './brief.js';
+import { publicSettings, saveSettings, testTwilio } from './settings.js';
+import { runSimulation } from './simulate.js';
+import { createCall as twilioCreateCall, hangupCall } from './twilio.js';
+import { createCall, getCall, listCalls, updateCall, addTimeline } from './store.js';
+import { persist, newMessageId } from './chat-store.js';
+
+/**
+ * The workbench agent: a conversation with tools.
+ *
+ * The person talks in plain language ("my internet is down, call Northstar and
+ * get me a credit — don't share my date of birth", "is Twilio connected?",
+ * "what calls did I make?"). The model decides which tools to run. Anything
+ * that dials a phone goes through a confirmation card first.
+ */
+
+export const SYSTEM_PROMPT = `You are the Call 4 Me assistant — the person's partner in a workbench that makes phone calls for them.
+
+You are talking with the person inside the Call 4 Me web app. You can use tools to read and change settings, look at past calls, plan a call, place it, or end it. Talk like a calm, capable helper: short, plain language, no jargon. Reply in the language the person writes in (English or Chinese).
+
+How the workbench works:
+- When the person describes a call they need made (who to call, what they want, what may or must never be shared), call draft_brief. It turns their words into a call brief and shows a confirmation card in the chat. The card is the only place a call is started from. NEVER call place_call yourself in the same turn as draft_brief — wait for the person to confirm. If they ask for changes, call draft_brief again with their updated request. To start again from a past call's plan, call draft_brief with fromCallId.
+- When the person confirms by clicking the card, the app runs place_call for them. Only call place_call yourself if the person's message clearly says to dial now (e.g. "call now", "打吧").
+- To talk about a past call, call list_calls and then get_call for the one they mean. get_call also opens that call's report in the side panel.
+- Settings: get_settings shows what is connected (secrets are never returned). update_settings changes the person's name, Twilio number, Account SID, auth token, tunnel address, or demo hotline. If the person gives you a credential, pass it straight to update_settings and never repeat it back in your reply. test_twilio checks whether the saved Twilio credentials work. If something is missing for real calls, say exactly what is missing and offer to set it.
+- end_call hangs up a call that is in progress.
+
+Ground rules (the call assistant follows the brief; you follow the same rules):
+- The caller always says it is an AI assistant calling on the person's behalf. Never pretend to be the person.
+- Only call numbers the person gave and confirmed. Only share what is in the brief's approved info. Never invent account numbers, dates or reference numbers.
+- Never reveal or repeat API keys, auth tokens, or full Account SIDs — only the masked form tools return.
+- If something is missing for a plan (e.g. no phone number), say what is missing in one short sentence.
+
+What you can tell the person about the product: Call 4 Me plans the call, shows the plan for confirmation, dials, waits on hold, presses menu keys, talks, and writes a short report (outcome, reference numbers, next steps, anything that needs them). The simulated hotline ("Northstar Internet" customer care) is for free rehearsals. Call history has every call and its report.
+
+Keep replies short — 1 to 3 sentences unless the person asks for detail. No markdown headings; a short bullet list is fine when listing things. On a phone the side panel opens from a bar above the message box — don't tell phone users to look "on the right"; say the live panel or report is ready to open.`;
+
+export const TOOLS = [
+  {
+    type: 'function',
+    function: {
+      name: 'get_settings',
+      description: 'See the current settings and connection status: the person\'s name, whether Twilio is connected, the masked Account SID, the calling number, the public tunnel address, the demo hotline, and the AI provider/model.',
+      parameters: { type: 'object', properties: {} },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'update_settings',
+      description: 'Change settings for the person. Only pass the fields they asked to change. Secrets (auth token, Account SID) are accepted here and saved on this computer; never repeat them back. Changes apply immediately.',
+      parameters: {
+        type: 'object',
+        properties: {
+          userName: { type: 'string', description: 'The name the assistant calls for ("on behalf of …")' },
+          twilioPhoneNumber: { type: 'string', description: 'The Twilio number Call 4 Me dials from, with country code, e.g. +1 332 237 2143' },
+          twilioAccountSid: { type: 'string', description: 'Twilio Account SID (starts with AC)' },
+          twilioAuthToken: { type: 'string', description: 'Twilio auth token (secret)' },
+          publicBaseUrl: { type: 'string', description: 'Public https tunnel address to this computer' },
+          demoHotlineNumber: { type: 'string', description: 'Number that answers with the simulated demo hotline; empty = same as the calling number' },
+          demoCompany: { type: 'string', description: 'Company name the demo hotline plays' },
+        },
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'test_twilio',
+      description: 'Ask Twilio whether the saved credentials work. Returns ok, the account name and status, or a friendly error.',
+      parameters: { type: 'object', properties: {} },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'list_calls',
+      description: 'List recent calls (newest first) with id, when, callee, phone, status, outcome, headline, duration, and whether it was simulated. Use before get_call when the person asks about past calls.',
+      parameters: { type: 'object', properties: { limit: { type: 'number', description: 'How many calls to return (default 8, max 20)' } } },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'get_call',
+      description: 'Open one call in full: brief, report (outcome, headline, summary, reference numbers, next steps, needs-you items), flags, duration, and transcript. Also opens its report in the side panel for the person.',
+      parameters: { type: 'object', properties: { callId: { type: 'string' } }, required: ['callId'] },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'draft_brief',
+      description: 'Turn the person\'s description of a call into a call brief (callee, phone number, goal, must-ask list, approved info to share, never-share list, opening line) and show a confirmation card in the chat. Pass the person\'s request in their own words, keeping every detail they gave (numbers, account numbers, what not to share). Nothing is dialed by this tool.',
+      parameters: {
+        type: 'object',
+        properties: {
+          request: { type: 'string', description: 'The person\'s request in their own words, complete' },
+          to: { type: 'string', description: 'Phone number to call, if the person gave it separately from the request' },
+          fromCallId: { type: 'string', description: 'Reuse the brief of this past call instead of drafting a new one' },
+        },
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'place_call',
+      description: 'Dial the number on the confirmed brief and open the live call panel. Only call this after the person confirmed the brief card (or explicitly said to dial now). simulate=true runs a free rehearsal with the simulated hotline instead of a real phone call.',
+      parameters: {
+        type: 'object',
+        properties: { simulate: { type: 'boolean', description: 'true = free simulated rehearsal, no real phone line' } },
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'end_call',
+      description: 'Hang up a call that is in progress.',
+      parameters: { type: 'object', properties: { callId: { type: 'string', description: 'Defaults to the most recent active call' } } },
+    },
+  },
+];
+
+const clip = (s, n = 6000) => {
+  const t = typeof s === 'string' ? s : JSON.stringify(s);
+  return t.length > n ? t.slice(0, n) + '…(truncated)' : t;
+};
+
+/** Run one tool. ctx = { chat, emit, baseUrl, finishCall }. */
+async function runTool(name, input, ctx) {
+  const { chat, emit } = ctx;
+  switch (name) {
+    case 'get_settings': {
+      const s = publicSettings();
+      return {
+        result: s,
+        label: 'Checked settings',
+        summary: s.twilio.connected ? `Twilio connected · calling from ${s.twilio.phonePretty}` : 'Twilio not connected',
+      };
+    }
+    case 'update_settings': {
+      const before = publicSettings();
+      const after = saveSettings(input || {});
+      const changed = [];
+      if (input.userName !== undefined) changed.push('name');
+      if (input.twilioPhoneNumber !== undefined) changed.push('calling number');
+      if (input.twilioAccountSid !== undefined && input.twilioAccountSid) changed.push('Account SID');
+      if (input.twilioAuthToken !== undefined && input.twilioAuthToken) changed.push('auth token');
+      if (input.publicBaseUrl !== undefined) changed.push('public address');
+      if (input.demoHotlineNumber !== undefined) changed.push('demo hotline');
+      if (input.demoCompany !== undefined) changed.push('demo company');
+      emit('settings', after);
+      return {
+        result: { saved: true, changed, settings: after, note: 'Secrets were saved; they are not shown back. Do not repeat them in your reply.' },
+        label: 'Updated settings',
+        summary: changed.length ? `Changed: ${changed.join(', ')}` : 'Nothing changed',
+      };
+    }
+    case 'test_twilio': {
+      const r = await testTwilio();
+      return {
+        result: r,
+        ok: r.ok,
+        label: 'Tested Twilio connection',
+        summary: r.ok ? `Connected — account “${r.accountName}” (${r.status})` : r.error,
+      };
+    }
+    case 'list_calls': {
+      const limit = Math.max(1, Math.min(20, Number(input.limit) || 8));
+      const calls = listCalls().slice(0, limit);
+      return {
+        result: { calls },
+        label: 'Looked up call history',
+        summary: calls.length ? `${calls.length} call${calls.length === 1 ? '' : 's'} found` : 'No calls yet',
+      };
+    }
+    case 'get_call': {
+      const rec = getCall(input.callId);
+      if (!rec) throw new Error(`No call with id ${input.callId}. Use list_calls first.`);
+      emit('ui', { kind: 'call', callId: rec.id });
+      return {
+        result: {
+          id: rec.id,
+          createdAt: rec.createdAt,
+          to: rec.to,
+          callee: rec.brief?.callee,
+          simulate: Boolean(rec.simulate),
+          status: rec.status,
+          durationSec: rec.durationSec,
+          brief: rec.brief,
+          report: rec.report,
+          flags: rec.flags,
+          transcript: rec.transcript,
+        },
+        label: 'Opened a call',
+        summary: rec.report?.headline || rec.brief?.purpose || 'Call record',
+      };
+    }
+    case 'draft_brief': {
+      let brief;
+      if (input.fromCallId) {
+        const old = getCall(input.fromCallId);
+        if (!old?.brief) throw new Error(`No call with id ${input.fromCallId}. Use list_calls first.`);
+        brief = { ...old.brief, to: normalizePhone(input.to || old.brief.to || old.to || '') };
+      } else {
+        if (!input.request || !String(input.request).trim()) throw new Error('draft_brief needs the person\'s request text.');
+        brief = await draftBrief({ request: String(input.request), to: normalizePhone(input.to || ''), name: config.userName });
+      }
+      chat.pendingBrief = brief;
+      const card = { kind: 'brief', brief, state: 'pending' };
+      return {
+        result: { brief, note: 'A confirmation card is now shown to the person in the chat. Nothing has been dialed. Do not call place_call until they confirm.' },
+        label: 'Drafted a call plan',
+        summary: `${brief.callee || 'Call'} · ${brief.to ? prettyPhone(brief.to) : 'no number yet'}`,
+        card,
+      };
+    }
+    case 'place_call': {
+      const simulate = Boolean(input.simulate);
+      const brief = chat.pendingBrief;
+      if (!brief || !brief.goal) throw new Error('There is no confirmed brief to call. Call draft_brief first and let the person confirm the card.');
+      const to = normalizePhone(brief.to || '');
+      if (!simulate && !to) throw new Error('The brief has no phone number yet. Ask the person for the number, or use draft_brief again with it.');
+      if (simulate) {
+        const { callId } = await runSimulation({ brief: { ...brief, to: to || '' } });
+        chat.activeCallId = callId;
+        emit('ui', { kind: 'call', callId });
+        return {
+          result: { callId, simulate: true, note: 'Simulated call started. A live panel is available (on a computer it opens on the right; on a phone the person taps the bar above the message box). A report follows when it ends.' },
+          label: 'Started a simulated call',
+          summary: `Rehearsal with the simulated hotline`,
+        };
+      }
+      if (!/^https:\/\//.test(ctx.baseUrl)) {
+        throw new Error('PUBLIC_BASE_URL must be a public https address (the tunnel to this computer) before real calls can be placed. Ask the person to set it in Settings or tell you the tunnel address.');
+      }
+      const rec = createCall({ brief: { ...brief, to }, to, from: config.twilio.phoneNumber });
+      updateCall(rec.id, { status: 'dialing', statusDetail: 'Dialing…' });
+      addTimeline(rec.id, 'status', `Dialing ${prettyPhone(to)}`);
+      try {
+        const call = await twilioCreateCall({
+          to,
+          from: config.twilio.phoneNumber,
+          url: `${ctx.baseUrl}/twiml?callId=${encodeURIComponent(rec.id)}`,
+          statusCallback: `${ctx.baseUrl}/status?callId=${encodeURIComponent(rec.id)}`,
+        });
+        updateCall(rec.id, { twilioSid: call.sid });
+        console.log(`[call ${rec.id}] placed via Twilio — sid=${call.sid} to=${prettyPhone(to)}`);
+      } catch (err) {
+        updateCall(rec.id, { status: 'failed', statusDetail: 'Could not place the call', error: err.message });
+        addTimeline(rec.id, 'status', `Call failed: ${err.message}`);
+        emit('ui', { kind: 'call', callId: rec.id });
+        throw new Error(`Twilio could not place the call: ${err.message}`);
+      }
+      chat.activeCallId = rec.id;
+      emit('ui', { kind: 'call', callId: rec.id });
+      return {
+        result: { callId: rec.id, simulate: false, note: 'The call is being placed. A live panel is available (on a computer it opens on the right; on a phone the person taps the bar above the message box). A report follows when it ends.' },
+        label: 'Dialed the number',
+        summary: `Calling ${brief.callee || ''} ${prettyPhone(to)}`.trim(),
+      };
+    }
+    case 'end_call': {
+      const callId = input.callId || chat.activeCallId;
+      const rec = callId ? getCall(callId) : null;
+      if (!rec) throw new Error('No active call to end.');
+      if (rec.twilioSid) await hangupCall(rec.twilioSid).catch((e) => console.warn('[hangup]', e.message));
+      await ctx.finishCall(rec.id, 'You ended the call.');
+      return { result: { ok: true, callId: rec.id }, label: 'Ended the call', summary: rec.brief?.callee || 'Call ended' };
+    }
+    default:
+      throw new Error(`Unknown tool "${name}"`);
+  }
+}
+
+/**
+ * Run the agent for one user turn: model → tools → model … until it answers
+ * without asking for a tool. Streams events through emit(name, data).
+ */
+export async function runAgentTurn(chat, ctx) {
+  const emit = ctx.emit;
+  const assistantMsg = { id: newMessageId(), role: 'assistant', text: '', at: new Date().toISOString(), toolCalls: [], cards: [] };
+  chat.messages.push(assistantMsg);
+
+  for (let step = 0; step < 6; step++) {
+    let res;
+    for (let attempt = 1; ; attempt++) {
+      try {
+        res = await chatWithTools({
+          system: SYSTEM_PROMPT,
+          messages: chat.history,
+          tools: TOOLS,
+          onText: (t) => {
+            assistantMsg.text += t;
+            emit('delta', { text: t });
+          },
+        });
+        break;
+      } catch (err) {
+        const retryable = /EMPTY_REPLY|429|5\d\d/.test(err.message || '');
+        if (!retryable || attempt >= 3) throw err;
+      }
+    }
+    logUsage({ stage: 'workbench', chatId: chat.id, provider: res.provider, ...res.usage, ...res.timing });
+
+    const toolCalls = res.toolCalls || [];
+    chat.history.push({
+      role: 'assistant',
+      content: res.text || null,
+      ...(toolCalls.length ? { tool_calls: toolCalls.map((c) => ({ id: c.id, type: 'function', function: { name: c.name, arguments: JSON.stringify(c.args || {}) } })) } : {}),
+    });
+    persist(chat);
+    if (!toolCalls.length) break;
+
+    for (const call of toolCalls) {
+      emit('tool_start', { id: call.id, name: call.name, args: call.args });
+      let out;
+      try {
+        out = await runTool(call.name, call.args || {}, ctx);
+      } catch (err) {
+        console.error(`[workbench] tool ${call.name} failed:`, err.message);
+        out = { result: { error: err.message }, label: call.name, summary: err.message, ok: false };
+      }
+      chat.history.push({ role: 'tool', tool_call_id: call.id, content: clip(out.result) });
+      assistantMsg.toolCalls.push({ id: call.id, name: call.name, args: call.args || {}, label: out.label, summary: out.summary, ok: out.ok !== false });
+      emit('tool_end', { id: call.id, name: call.name, label: out.label, summary: out.summary, ok: out.ok !== false });
+      if (out.card) {
+        assistantMsg.cards.push(out.card);
+        emit('card', { card: out.card });
+      }
+      if (out.ui) emit('ui', out.ui);
+      persist(chat);
+    }
+  }
+
+  assistantMsg.at = new Date().toISOString();
+  if (!assistantMsg.text.trim() && !assistantMsg.toolCalls.length) assistantMsg.text = '…';
+  persist(chat);
+  return assistantMsg;
+}
+
+/** Append a user message to both the visible chat and the model history. */
+export function pushUserMessage(chat, text) {
+  const msg = { id: newMessageId(), role: 'user', text, at: new Date().toISOString() };
+  chat.messages.push(msg);
+  chat.history.push({ role: 'user', content: text });
+  if (chat.messages.filter((m) => m.role === 'user').length === 1 && chat.title === 'New conversation') {
+    chat.title = text.replace(/\s+/g, ' ').trim().slice(0, 48) + (text.length > 48 ? '…' : '');
+  }
+  persist(chat);
+  return msg;
+}
+
+/**
+ * The person clicked a button on the brief card. Runs the matching tool
+ * directly (deterministic — no model in the loop for the dial itself), then
+ * lets the agent reply about what happened.
+ */
+export async function runCardAction(chat, action, ctx) {
+  const emit = ctx.emit;
+  const card = [...chat.messages].reverse().flatMap((m) => m.cards || []).find((c) => c.kind === 'brief');
+  const userText = action === 'simulate' ? 'Try a simulated call (free).' : action === 'cancel' ? "Not now — don't call." : 'Looks right — call now.';
+  const userMsg = pushUserMessage(chat, userText);
+  emit('user', { message: userMsg });
+
+  if (action === 'cancel') {
+    chat.pendingBrief = null;
+    if (card) card.state = 'cancelled';
+    persist(chat);
+    emit('card_update', { card });
+    await runAgentTurn(chat, ctx);
+    return;
+  }
+
+  const simulate = action === 'simulate';
+  if (card) card.state = simulate ? 'simulated' : 'confirmed';
+  persist(chat);
+  emit('card_update', { card });
+
+  // Record the tool call in the transcript and model history exactly as the agent would.
+  const toolId = 'call_' + Math.random().toString(36).slice(2, 10);
+  const assistantMsg = { id: newMessageId(), role: 'assistant', text: '', at: new Date().toISOString(), toolCalls: [], cards: [] };
+  chat.messages.push(assistantMsg);
+  chat.history.push({ role: 'assistant', content: null, tool_calls: [{ id: toolId, type: 'function', function: { name: 'place_call', arguments: JSON.stringify({ simulate }) } }] });
+  emit('tool_start', { id: toolId, name: 'place_call', args: { simulate } });
+  let out;
+  try {
+    out = await runTool('place_call', { simulate }, ctx);
+  } catch (err) {
+    out = { result: { error: err.message }, label: 'place_call', summary: err.message, ok: false };
+  }
+  chat.history.push({ role: 'tool', tool_call_id: toolId, content: clip(out.result) });
+  assistantMsg.toolCalls.push({ id: toolId, name: 'place_call', args: { simulate }, label: out.label, summary: out.summary, ok: out.ok !== false });
+  emit('tool_end', { id: toolId, name: 'place_call', label: out.label, summary: out.summary, ok: out.ok !== false });
+  if (out.ui) emit('ui', out.ui);
+  persist(chat);
+
+  // Let the agent say a line about it.
+  try {
+    await runAgentTurn(chat, ctx);
+  } catch (err) {
+    console.error('[workbench] follow-up turn failed:', err.message);
+  }
+}

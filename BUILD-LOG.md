@@ -61,4 +61,26 @@ The web page used to open straight into "what call do you need made?" and settin
 
 **Verified:** settings API round-trip; `test-twilio` → "My First Twilio Account (active)"; bad phone number rejected with a plain message; in Chrome: home, settings, history, about all render; a full simulated call through the new UI (plan → brief → live → report, ticket NS-48213) completes with no console errors.
 
-**Next:** retry the real call to Elodie's phone through the fixed server, then the demo video.
+---
+
+## 2026-12-16 (Wed), later — the page becomes a workbench (conversation + tool calling) and works on phones
+
+Elodie's steer: people shouldn't have to fill in tables to configure Twilio or read a history list; they should describe what they need and let an AI agent use the tools. Reference pattern: `companydata`'s agent loop (system prompt + tools + confirmation card + UI cards back in the chat) and `zhijipro/docs/19-AI工作台版面与交互原则.md`.
+
+| # | Work | Through Nexus? | Notes |
+|---|------|----------------|-------|
+| 1 | Probed the Nexus router for OpenAI-style tool calling (non-stream + streamed `tool_calls`) — works | yes | router picked `deepseek-v4p1-flash` |
+| 2 | `src/llm.js` — `chatWithTools()`: streaming step with tool definitions, collects streamed `tool_calls` | yes | |
+| 3 | `src/workbench.js` — workbench agent: system prompt, 8 tools (`get_settings`, `update_settings`, `test_twilio`, `list_calls`, `get_call`, `draft_brief`, `place_call`, `end_call`), agent loop (max 6 steps), card actions (`confirm` / `simulate` / `cancel` run `place_call` deterministically, then the agent replies) | yes | replies in the person's language; secrets never echoed |
+| 4 | `src/chat-store.js` + chat API in `src/server.js`: `GET/POST /api/chats`, `GET/DELETE /api/chats/:id`, `PATCH /api/chats/:id/brief`, `POST /api/chats/:id/messages` and `/actions` (SSE: user, delta, tool_start, tool_end, card, card_update, ui, done, error) | yes | conversations saved to `logs/chats/*.json` |
+| 5 | `web/` rewritten as a workbench: **Home** launch (chat box + "start from here" prompt cards + recent conversations / recent calls), **Chat** (centered thread, tool pills, brief confirmation card with *call now / simulated / edit / not now*, composer) with an **app panel** that opens beside the chat for live calls and reports, full-screen **Call history / Settings / How it works** kept | yes | |
+| 6 | Phone layout (H5): top bar with menu + new chat, rail as a slide-in drawer, app panel as a bottom sheet that never opens by itself (an entry bar appears above the message box instead), safe-area padding, 16px inputs | yes | |
+
+**Verified (Chrome + headless CDP at 390×844):**
+- "Is my phone service connected?" → `get_settings` + `test_twilio` → answer with the calling number.
+- Internet-down request → `draft_brief` → confirmation card in the chat → *Try simulated call* → live panel opens beside the chat (menu, `Pressed 2`, hold, Dana) → report replaces it in the panel (ticket NS-48213, $12 credit).
+- Chinese question "我刚才打过哪些电话？" → `list_calls` + `get_call` → report opened in panel, answer in Chinese.
+- `PATCH brief` (edit goal) and *Not now* → card state `cancelled`, nothing dialed.
+- Phone: prompt card → card → simulated call → entry bar ("Call in progress — open panel") → bottom sheet live call → bottom sheet report; `scrollWidth` = 390 (no sideways overflow).
+
+**Next:** retry the real call to Elodie's phone (through the chat workbench), then the demo video.

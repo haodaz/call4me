@@ -8,6 +8,15 @@ Call 4 Me plans the call, shows you the plan (what it will say, what it will **n
 
 Built for the **Fireworks Ultra-fast Buildathon** (Dec 14–20, 2026), Indie track. See `BUILD-LOG.md` for how Fireworks Nexus was used.
 
+## The workbench
+
+Open the page and you land on a chat, not a form. Tell the assistant in your own words what you need — "my internet is down, call Northstar and get me a credit, don't share my date of birth", "is Twilio connected?", "what calls did I make?" — and it picks the tools itself: reading and changing settings, looking up call history and reports, drafting the call plan, dialing, ending a call. Phones get the same workbench: the side panel becomes a bottom sheet and the rail a menu.
+
+- **Tools** (`src/workbench.js`): `get_settings`, `update_settings`, `test_twilio`, `list_calls`, `get_call`, `draft_brief`, `place_call`, `end_call`.
+- **Confirmation card**: `draft_brief` shows the plan as a card in the chat; the call only starts when you press *Looks right — call now* (or *Try a simulated call*). Editing and *Not now* happen on the same card.
+- **App panel**: while a call runs, a live panel opens beside the chat (status, timer, transcript, keypad presses, End call); when the call ends it turns into the report.
+- Full-screen pages stay available: Call history, Settings, How it works.
+
 ## What it does
 
 1. **Plan** — your note becomes a call brief: goal, must-get list, approved info, never-share list, opening line. Nothing is dialed yet.
@@ -31,8 +40,11 @@ src/tags.js      streaming filter for [PRESS]/[WAIT]/[FLAG]/[HANGUP]
 src/report.js    transcript -> after-call report (JSON)
 src/demo.js      simulated institution: IVR, hold, rep persona
 src/simulate.js  in-process fake hotline (no phone line, no cost)
-src/server.js    Express + TwiML + /ws + /demo-ws + SSE
-web/             single-page UI (compose -> brief -> live call -> report)
+src/workbench.js workbench agent: system prompt, tools, agent loop, card actions
+src/chat-store.js conversations (logs/chats/*.json)
+src/settings.js  settings page/API (secrets write-only, saved to .env.call4me.local)
+src/server.js    Express + TwiML + /ws + /demo-ws + SSE + chat API
+web/             workbench UI (home launch -> chat + app panel -> report; history; settings)
 ```
 
 ## Run it

@@ -21,6 +21,100 @@ export async function streamChat({ system, messages, signal, onToken, temperatur
   throw new Error(`LLM_PROVIDER "${provider}" is not one of fireworks | anthropic | openai`);
 }
 
+/**
+ * One step of a tool-calling conversation (OpenAI-compatible providers):
+ * streams text through onText and collects tool calls.
+ *   chatWithTools({ system, messages, tools, signal, onText })
+ *     -> { text, toolCalls: [{ id, name, args }], finishReason, usage, model, provider, timing }
+ */
+export async function chatWithTools({ system, messages, tools = [], signal, onText, temperature = 0.4, maxTokens = 1400 }) {
+  const provider = config.llm.provider;
+  if (provider !== 'fireworks' && provider !== 'openai') {
+    throw new Error(`Tool calling needs an OpenAI-compatible provider (fireworks/openai); LLM_PROVIDER is "${provider}"`);
+  }
+  const cfg = config.llm[provider];
+  if (!cfg.apiKey) throw new Error(`${provider.toUpperCase()} key missing — fill it in .env.local`);
+
+  const started = Date.now();
+  let firstTokenAt = null;
+  let text = '';
+  let finishReason = null;
+  let usage = {};
+  const calls = new Map(); // index -> { id, name, args }
+
+  const body = {
+    model: cfg.model,
+    messages: [{ role: 'system', content: system }, ...messages],
+    temperature,
+    max_tokens: maxTokens,
+    stream: true,
+    stream_options: { include_usage: true },
+  };
+  if (tools.length) {
+    body.tools = tools;
+    body.tool_choice = 'auto';
+  }
+
+  const response = await fetch(`${cfg.baseUrl}/chat/completions`, {
+    method: 'POST',
+    signal,
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${cfg.apiKey}` },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) {
+    const errBody = await response.text();
+    throw new Error(`${provider} ${response.status}: ${errBody.slice(0, 300)}`);
+  }
+
+  await readSSE(response, (event) => {
+    const choice = event.choices?.[0];
+    const delta = choice?.delta || {};
+    if (delta.content) {
+      if (firstTokenAt === null) firstTokenAt = Date.now();
+      text += delta.content;
+      onText?.(delta.content);
+    }
+    if (Array.isArray(delta.tool_calls)) {
+      for (const tc of delta.tool_calls) {
+        const idx = tc.index ?? 0;
+        const cur = calls.get(idx) || { id: '', name: '', args: '' };
+        if (tc.id) cur.id = tc.id;
+        if (tc.function?.name) cur.name = tc.function.name;
+        if (tc.function?.arguments) cur.args += tc.function.arguments;
+        calls.set(idx, cur);
+      }
+    }
+    if (choice?.finish_reason) finishReason = choice.finish_reason;
+    if (event.usage) usage = event.usage;
+  });
+
+  const toolCalls = [...calls.values()]
+    .filter((c) => c.name)
+    .map((c) => {
+      let args = {};
+      try {
+        args = c.args ? JSON.parse(c.args) : {};
+      } catch {
+        args = { _raw: c.args };
+      }
+      return { id: c.id || `call_${Math.random().toString(36).slice(2, 10)}`, name: c.name, args };
+    });
+
+  if (!text.trim() && !toolCalls.length) {
+    throw new Error(EMPTY_REPLY + ` (${provider}, tool step)`);
+  }
+
+  return {
+    provider,
+    model: cfg.model,
+    text,
+    toolCalls,
+    finishReason,
+    usage: { inputTokens: usage.prompt_tokens ?? null, outputTokens: usage.completion_tokens ?? null },
+    timing: { firstTokenMs: firstTokenAt ? firstTokenAt - started : null, totalMs: Date.now() - started },
+  };
+}
+
 /** Non-streaming call for planning and reporting. Retries empty replies. */
 export async function complete({ system, messages, temperature = 0.3, maxTokens = 900, attempts = 3 }) {
   let lastErr;

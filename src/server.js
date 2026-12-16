@@ -11,6 +11,8 @@ import { createCall as twilioCreateCall, hangupCall } from './twilio.js';
 import { voiceTwiml, menuTwiml, repTwiml, repSystemPrompt, escapeXml } from './demo.js';
 import { createCall, getCall, listCalls, updateCall, addTimeline, subscribe } from './store.js';
 import { publicSettings, saveSettings, testTwilio } from './settings.js';
+import { createChat, getChat, listChats, deleteChat, persist } from './chat-store.js';
+import { runAgentTurn, runCardAction, pushUserMessage } from './workbench.js';
 
 const app = express();
 app.use((req, res, next) => {
@@ -60,6 +62,94 @@ app.post('/api/settings', (req, res) => {
 
 app.post('/api/settings/test-twilio', async (_req, res) => {
   res.json(await testTwilio());
+});
+
+// ------------------------------------------------ workbench conversations ----
+
+function startSSE(res) {
+  res.writeHead(200, {
+    'content-type': 'text/event-stream',
+    'cache-control': 'no-cache, no-transform',
+    connection: 'keep-alive',
+    'x-accel-buffering': 'no',
+  });
+  return (event, data) => {
+    try {
+      res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+    } catch {}
+  };
+}
+
+function chatCtx(req, chat, emit) {
+  return { chat, emit, baseUrl: baseUrl(req), finishCall };
+}
+
+app.get('/api/chats', (_req, res) => res.json({ chats: listChats() }));
+
+app.post('/api/chats', (_req, res) => {
+  const chat = createChat();
+  res.json({ id: chat.id, chat });
+});
+
+app.get('/api/chats/:id', (req, res) => {
+  const chat = getChat(req.params.id);
+  if (!chat) return res.status(404).json({ error: 'No such conversation' });
+  res.json(chat);
+});
+
+app.delete('/api/chats/:id', (req, res) => {
+  deleteChat(req.params.id);
+  res.json({ ok: true });
+});
+
+// Edit the pending brief from the confirmation card.
+app.patch('/api/chats/:id/brief', (req, res) => {
+  const chat = getChat(req.params.id);
+  if (!chat) return res.status(404).json({ error: 'No such conversation' });
+  const card = [...chat.messages].reverse().flatMap((m) => m.cards || []).find((c) => c.kind === 'brief');
+  const b = { ...(chat.pendingBrief || {}), ...(req.body?.brief || {}) };
+  chat.pendingBrief = b;
+  if (card) card.brief = b;
+  persist(chat);
+  res.json(chat);
+});
+
+// Send a message to the agent; streams text deltas, tool calls and cards over SSE.
+app.post('/api/chats/:id/messages', async (req, res) => {
+  const chat = getChat(req.params.id);
+  if (!chat) return res.status(404).json({ error: 'No such conversation' });
+  const text = String(req.body?.text || '').trim();
+  if (!text) return res.status(400).json({ error: 'Message is empty' });
+  const emit = startSSE(res);
+  try {
+    const userMsg = pushUserMessage(chat, text);
+    emit('user', { message: userMsg });
+    await runAgentTurn(chat, chatCtx(req, chat, emit));
+    emit('done', { chat });
+  } catch (err) {
+    console.error('[chat] turn failed:', err.message);
+    emit('error', { error: err.message });
+    emit('done', { chat });
+  }
+  res.end();
+});
+
+// The person clicked a button on the brief card: confirm / simulate / cancel.
+app.post('/api/chats/:id/actions', async (req, res) => {
+  const chat = getChat(req.params.id);
+  if (!chat) return res.status(404).json({ error: 'No such conversation' });
+  const action = String(req.body?.action || '');
+  if (!['confirm', 'simulate', 'cancel'].includes(action)) return res.status(400).json({ error: 'Unknown action' });
+  const emit = startSSE(res);
+  try {
+    await runCardAction(chat, action, chatCtx(req, chat, emit));
+    emit('done', { chat });
+  } catch (err) {
+    console.error('[chat action] failed:', err.message);
+    emit('error', { error: err.message });
+    emit('done', { chat });
+  }
+  res.end();
 });
 
 // Step 1: plain-language request -> call brief (nothing is dialed yet).

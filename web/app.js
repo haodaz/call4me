@@ -1,5 +1,5 @@
-/* Call 4 Me — single-page app.
-   Left rail: Home · Make a call (compose → brief → live → report) · Call history · Settings · How it works. */
+/* Call 4 Me — workbench: conversation with an AI agent that uses tools.
+   Views: Home (launch) · Chat + app panel · Report · Call history · Settings · How it works. */
 
 const $ = (id) => document.getElementById(id);
 const esc = (s = '') =>
@@ -12,10 +12,7 @@ const prettyPhone = (v = '') => {
   const m = /^\+1(\d{3})(\d{3})(\d{4})$/.exec(v || '');
   return m ? `+1 (${m[1]}) ${m[2]}-${m[3]}` : v || '';
 };
-const clock = (iso) => {
-  if (!iso) return '';
-  return new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' });
-};
+const clock = (iso) => (iso ? new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' }) : '');
 const when = (iso) => {
   const d = new Date(iso);
   const now = new Date();
@@ -37,29 +34,146 @@ const outcomeLabel = (o) => ({ done: 'Done', partial: 'Partly done', not_done: '
 
 const state = {
   route: 'home',
-  brief: null,
-  callId: null,
-  rec: null,
-  es: null,
-  editing: false,
-  timer: null,
-  simulate: false,
+  chat: null,
+  chatId: null,
+  streaming: false,
+  panel: { callId: null, rec: null, es: null, timer: null, open: false },
+  report: { callId: null, rec: null, es: null },
   health: null,
 };
+let pendingSend = null;
 
-// ----------------------------------------------------------------- routing --
+// ------------------------------------------------------------- markdown ----
 
-const ROUTES = ['home', 'call', 'history', 'settings', 'about'];
+function md(text) {
+  const inline = (s) =>
+    esc(s)
+      .replace(/`([^`]+)`/g, '<code>$1</code>')
+      .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
+      .replace(/(^|\s)\*([^*\s][^*]*)\*/g, '$1<i>$2</i>');
+  const lines = String(text || '').split('\n');
+  let html = '';
+  let inList = false;
+  let para = [];
+  const flushPara = () => {
+    if (para.length) {
+      html += `<p>${para.map(inline).join('<br>')}</p>`;
+      para = [];
+    }
+  };
+  const closeList = () => {
+    if (inList) {
+      html += '</ul>';
+      inList = false;
+    }
+  };
+  for (const raw of lines) {
+    const line = raw.trimEnd();
+    const m = /^\s*[-•*]\s+(.*)$/.exec(line);
+    if (m) {
+      flushPara();
+      if (!inList) {
+        html += '<ul>';
+        inList = true;
+      }
+      html += `<li>${inline(m[1])}</li>`;
+      continue;
+    }
+    if (!line.trim()) {
+      flushPara();
+      closeList();
+      continue;
+    }
+    closeList();
+    para.push(line);
+  }
+  flushPara();
+  closeList();
+  return html;
+}
+
+// ------------------------------------------------------- rail + mobile ----
+
+const shell = $('shell');
+const rail = $('rail');
+if (localStorage.getItem('c4m.rail') === 'collapsed') shell.classList.add('collapsed');
+$('railToggle').addEventListener('click', () => {
+  shell.classList.toggle('collapsed');
+  localStorage.setItem('c4m.rail', shell.classList.contains('collapsed') ? 'collapsed' : 'open');
+});
+function openRailMobile() {
+  rail.classList.add('open');
+  $('rail-overlay').classList.add('show');
+}
+function closeRailMobile() {
+  rail.classList.remove('open');
+  $('rail-overlay').classList.remove('show');
+}
+$('m-menu').addEventListener('click', openRailMobile);
+$('rail-overlay').addEventListener('click', closeRailMobile);
+rail.addEventListener('click', (e) => {
+  if (e.target.closest('a')) closeRailMobile();
+});
+
+async function loadHealth() {
+  try {
+    const h = await (await fetch('/healthz')).json();
+    state.health = h;
+    const ok = Boolean(h.twilioConfigured);
+    $('rail-dot').className = 'sdot ' + (ok ? 'ok' : 'off');
+    $('rail-status-text').textContent = ok ? 'Twilio connected' : 'Twilio not set';
+  } catch {
+    $('rail-dot').className = 'sdot';
+    $('rail-status-text').textContent = 'Server offline';
+  }
+}
+
+async function loadRailChats() {
+  try {
+    const { chats } = await (await fetch('/api/chats')).json();
+    const box = $('rail-recent');
+    if (!chats?.length) {
+      box.innerHTML = `<div class="rail-empty label">No conversations yet</div>`;
+      return;
+    }
+    box.innerHTML = chats
+      .slice(0, 14)
+      .map(
+        (c) => `<div class="rail-chat ${c.id === state.chatId ? 'active' : ''}">
+          <a href="#/chat/${esc(c.id)}" class="rail-chat-link" title="${esc(c.title)}">${esc(c.title)}</a>
+          <button class="rail-chat-del" data-del-chat="${esc(c.id)}" title="Delete conversation" aria-label="Delete conversation">×</button>
+        </div>`
+      )
+      .join('');
+  } catch {}
+}
+
+document.addEventListener('click', async (e) => {
+  const del = e.target.closest('[data-del-chat]');
+  if (!del) return;
+  e.preventDefault();
+  const id = del.dataset.delChat;
+  if (!confirm('Delete this conversation?')) return;
+  await fetch(`/api/chats/${id}`, { method: 'DELETE' });
+  if (state.chatId === id) {
+    state.chat = null;
+    state.chatId = null;
+    location.hash = '#/';
+  }
+  loadRailChats();
+  loadHome();
+});
+
+// ----------------------------------------------------------------- router --
+
+const VIEWS = ['home', 'chat', 'report', 'history', 'settings', 'about'];
 
 function showMain(route) {
   state.route = route;
-  for (const r of ROUTES) $(`view-${r}`).classList.toggle('hidden', r !== route);
+  for (const r of VIEWS) $(`view-${r}`).classList.toggle('hidden', r !== route);
+  $('main').classList.toggle('chat-mode', route === 'chat');
   for (const a of document.querySelectorAll('.rail-item')) a.classList.toggle('active', a.dataset.route === route);
-  window.scrollTo({ top: 0 });
-}
-
-function showCallSub(view) {
-  for (const v of ['compose', 'brief', 'live', 'report']) $(`view-${v}`).classList.toggle('hidden', v !== view);
+  if (route !== 'chat') hidePanel(true);
   window.scrollTo({ top: 0 });
 }
 
@@ -67,28 +181,23 @@ function router() {
   const raw = location.hash.replace(/^#\/?/, '');
   const [route, ...rest] = raw.split('/');
   const param = rest.join('/');
+  closeRailMobile();
 
-  if (route === 'call' && param) {
-    showMain('call');
-    openCall(param);
+  if (route === 'chat' && param) {
+    showMain('chat');
+    loadChat(param);
     return;
   }
-
-  closeStream();
+  if (route === 'call' && param) {
+    showMain('report');
+    loadReportPage(param);
+    return;
+  }
+  state.chatId = null;
   if (!route || route === 'home') {
     showMain('home');
     loadHealth();
-    loadRecent('home-recent');
-  } else if (route === 'call') {
-    state.callId = null;
-    showMain('call');
-    if (state.brief) {
-      state.editing = false;
-      renderBrief();
-      showCallSub('brief');
-    } else {
-      showCallSub('compose');
-    }
+    loadHome();
   } else if (route === 'history') {
     showMain('history');
     loadHistory();
@@ -101,33 +210,37 @@ function router() {
     location.hash = '#/';
   }
 }
-
 window.addEventListener('hashchange', router);
 
-// ------------------------------------------------------------ rail + health --
+// ------------------------------------------------------------------- home --
 
-const shell = $('shell');
-if (localStorage.getItem('c4m.rail') === 'collapsed') shell.classList.add('collapsed');
-$('railToggle').addEventListener('click', () => {
-  shell.classList.toggle('collapsed');
-  localStorage.setItem('c4m.rail', shell.classList.contains('collapsed') ? 'collapsed' : 'open');
-});
-
-async function loadHealth() {
+async function startChatWith(text) {
+  text = String(text || '').trim();
+  if (!text) return;
   try {
-    const h = await (await fetch('/healthz')).json();
-    state.health = h;
-    const ok = Boolean(h.twilioConfigured);
-    $('rail-dot').className = 'sdot ' + (ok ? 'ok' : 'off');
-    $('rail-status-text').textContent = ok ? 'Twilio connected' : 'Twilio not set';
-    $('setup-banner').classList.toggle('hidden', ok);
-  } catch {
-    $('rail-dot').className = 'sdot';
-    $('rail-status-text').textContent = 'Server offline';
+    const res = await fetch('/api/chats', { method: 'POST' });
+    const data = await res.json();
+    pendingSend = text;
+    if (location.hash === `#/chat/${data.id}`) loadChat(data.id);
+    else location.hash = `#/chat/${data.id}`;
+  } catch (e) {
+    alert("Couldn't start a conversation: " + e.message);
   }
 }
 
-// ------------------------------------------------------------- call lists ---
+$('home-send').addEventListener('click', () => {
+  const t = $('home-input').value.trim();
+  if (t) startChatWith(t);
+});
+$('home-input').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    $('home-send').click();
+  }
+});
+for (const p of document.querySelectorAll('.prompt')) {
+  p.addEventListener('click', () => startChatWith(p.dataset.prompt));
+}
 
 function callItem(c) {
   const badge = c.outcome
@@ -147,272 +260,496 @@ function callItem(c) {
   </a>`;
 }
 
-async function loadRecent(containerId) {
-  const box = $(containerId);
-  if (!box) return;
+async function loadHome() {
+  loadRailChats();
   try {
-    const { calls } = await (await fetch('/api/calls')).json();
-    if (!calls?.length) {
-      box.innerHTML = '';
-      return;
-    }
-    box.innerHTML =
-      `<h3>Recent calls</h3>` +
-      calls.slice(0, 3).map(callItem).join('') +
-      (calls.length > 3 ? `<a class="see-all" href="#/history">See all ${calls.length} calls →</a>` : '');
+    const [{ chats }, { calls }] = await Promise.all([fetch('/api/chats').then((r) => r.json()), fetch('/api/calls').then((r) => r.json())]);
+    const chatBox = $('home-chats');
+    chatBox.innerHTML = chats?.length
+      ? chats
+          .slice(0, 5)
+          .map(
+            (c) => `<a class="recent-item" href="#/chat/${esc(c.id)}">
+              <div class="r-main"><div class="r-title">${esc(c.title)}</div><div class="r-sub">${esc(when(c.updatedAt))} · ${c.count} message${c.count === 1 ? '' : 's'}</div></div>
+            </a>`
+          )
+          .join('')
+      : `<div class="desk-empty">No conversations yet — ask for your first call above.</div>`;
+    const callBox = $('home-recent');
+    callBox.innerHTML = calls?.length ? calls.slice(0, 3).map(callItem).join('') : `<div class="desk-empty">No calls yet.</div>`;
   } catch {}
 }
 
-async function loadHistory() {
-  const box = $('history-list');
-  box.innerHTML = `<div class="history-empty">Loading…</div>`;
+// ------------------------------------------------------------------- chat --
+
+function scrollBottom(force = false) {
+  const sc = $('chat-scroll');
+  if (!sc) return;
+  if (force || sc.scrollHeight - sc.scrollTop - sc.clientHeight < 160) sc.scrollTop = sc.scrollHeight;
+}
+
+async function loadChat(id) {
+  if (state.chat?.id !== id) {
+    hidePanel(true);
+    state.chat = null;
+  }
+  let chat;
   try {
-    const { calls } = await (await fetch('/api/calls')).json();
-    if (!calls?.length) {
-      box.innerHTML = `<div class="history-empty">
-        <b>No calls yet</b>
-        When Call 4 Me makes a call for you, it will show up here with its report and full conversation.
-        <div><a class="primary" href="#/call">Make your first call →</a></div>
-      </div>`;
-      return;
-    }
-    let html = '';
-    let lastDay = '';
-    for (const c of calls) {
-      const d = dayLabel(c.createdAt);
-      if (d !== lastDay) {
-        html += `<div class="history-day">${esc(d)}</div>`;
-        lastDay = d;
+    const res = await fetch(`/api/chats/${id}`);
+    if (!res.ok) throw new Error('not found');
+    chat = await res.json();
+  } catch {
+    location.hash = '#/';
+    return;
+  }
+  state.chat = chat;
+  state.chatId = id;
+  $('chat-title').textContent = chat.title || 'New conversation';
+  renderMessages();
+  loadRailChats();
+
+  // If a call from this conversation is still going, reopen its panel (desktop) or offer the entry bar (phone).
+  if (chat.activeCallId) {
+    try {
+      const r = await fetch(`/api/calls/${chat.activeCallId}`).then((x) => (x.ok ? x.json() : null));
+      if (r && !['ended', 'failed'].includes(r.status)) {
+        state.panel.callId = r.id;
+        if (window.innerWidth > 960) {
+          showPanel();
+          loadPanelCall(r.id);
+        } else {
+          showPanelEntry(r.id, 'Call in progress — open panel');
+        }
       }
-      html += callItem(c);
-    }
-    box.innerHTML = html;
-  } catch (e) {
-    box.innerHTML = `<div class="history-empty"><b>Couldn't load calls</b>${esc(e.message)}</div>`;
+    } catch {}
+  }
+
+  if (pendingSend) {
+    const t = pendingSend;
+    pendingSend = null;
+    sendMessage(t);
+  } else {
+    $('chat-input').focus();
   }
 }
 
-// ---------------------------------------------------------------- compose --
-
-$('btn-plan').addEventListener('click', plan);
-$('request').addEventListener('keydown', (e) => {
-  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') plan();
-});
-for (const chip of document.querySelectorAll('.chip')) {
-  chip.addEventListener('click', () => {
-    $('request').value = chip.dataset.example;
-    $('request').focus();
-  });
-}
-
-async function plan() {
-  const request = $('request').value.trim();
-  const to = $('to').value.trim();
-  const err = $('compose-error');
-  err.classList.add('hidden');
-  if (!request) {
-    err.textContent = 'Tell me a little about the call first.';
-    err.classList.remove('hidden');
-    return;
-  }
-  $('btn-plan').disabled = true;
-  $('btn-plan').textContent = 'Planning…';
-  try {
-    const res = await fetch('/api/brief', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ request, to }),
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Could not plan the call');
-    state.brief = data.brief;
-    state.editing = false;
-    state.simulate = false;
-    renderBrief();
-    showCallSub('brief');
-    window.scrollTo({ top: 0 });
-  } catch (e) {
-    err.textContent = e.message;
-    err.classList.remove('hidden');
-  } finally {
-    $('btn-plan').disabled = false;
-    $('btn-plan').textContent = 'Plan my call →';
-  }
-}
-
-// ------------------------------------------------------------------ brief --
-
-function renderBrief() {
-  const b = state.brief;
-  const body = $('brief-body');
-  if (state.editing) {
-    body.innerHTML = `<div class="brief-card"><div class="brief-edit">
-      <div class="two">
-        <div><label>Who to call</label><input id="e-callee" value="${esc(b.callee)}" /></div>
-        <div><label>Phone number (with country code)</label><input id="e-to" value="${esc(b.to)}" placeholder="+1 …" /></div>
-      </div>
-      <div><label>Why</label><input id="e-purpose" value="${esc(b.purpose)}" /></div>
-      <div><label>Goal — what “done” looks like</label><textarea id="e-goal" rows="2">${esc(b.goal)}</textarea></div>
-      <div><label>Must get before hanging up (one per line)</label><textarea id="e-must" rows="3">${esc((b.mustAsk || []).join('\n'))}</textarea></div>
-      <div><label>May share — one per line as “Label: value”</label><textarea id="e-approved" rows="3">${esc((b.approvedInfo || []).map((x) => `${x.label}: ${x.value}`).join('\n'))}</textarea></div>
-      <div><label>Never share (one per line)</label><textarea id="e-never" rows="3">${esc((b.neverShare || []).join('\n'))}</textarea></div>
-      <div><label>Opening line when a person answers</label><textarea id="e-opening" rows="2">${esc(b.opening)}</textarea></div>
-      <div><label>Notes for the assistant</label><textarea id="e-notes" rows="2">${esc(b.notes)}</textarea></div>
-    </div></div>`;
-    $('btn-edit').textContent = 'Done editing';
-    return;
-  }
-  $('btn-edit').textContent = 'Edit details';
-  const approved = (b.approvedInfo || []).map((x) => `<span class="say"><b>${esc(x.label)}</b> ${esc(x.value)}</span>`);
-  body.innerHTML = `<div class="brief-card">
-    <div class="brief-top">
-      <div class="brief-avatar">AI</div>
-      <div>
-        <div class="brief-callee">${esc(b.callee)}</div>
-        <div class="brief-num">${b.to ? esc(prettyPhone(b.to)) : '<span style="color:var(--red)">no number yet — add one</span>'}</div>
-      </div>
-    </div>
-    <div class="brief-section"><h4>Why</h4><p>${esc(b.purpose)}</p></div>
-    <div class="brief-section"><h4>Goal — what done looks like</h4><p>${esc(b.goal)}</p></div>
-    ${b.mustAsk?.length ? `<div class="brief-section"><h4>It will get these before hanging up</h4><ul>${b.mustAsk.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
-    <div class="brief-section"><h4>It may share — only this</h4>
-      <div class="say-list">${approved.length ? approved.join('') : '<span class="muted">Nothing personal — it will only say why it is calling.</span>'}</div>
-    </div>
-    <div class="brief-section"><h4>It will never share</h4>
-      <div class="wont">${(b.neverShare || []).map((x) => `<span>${esc(x)}</span>`).join('')}</div>
-    </div>
-    ${b.opening ? `<div class="brief-section"><h4>When a person answers, it opens with</h4><div class="opening">“${esc(b.opening)}”</div></div>` : ''}
-    ${b.notes ? `<div class="brief-section"><h4>Notes</h4><p class="muted">${esc(b.notes)}</p></div>` : ''}
+function toolPillHtml(t) {
+  return `<div class="tool-pill ${t.ok === false ? 'err' : 'ok'}">
+    <span class="tool-ico">${t.ok === false ? '!' : '✓'}</span>
+    <span class="tool-label">${esc(t.label || t.name)}</span>
+    <span class="tool-sum">${esc(t.summary || '')}</span>
   </div>`;
 }
 
-$('btn-edit').addEventListener('click', () => {
-  if (state.editing) {
-    const b = state.brief;
-    b.callee = $('e-callee').value.trim() || b.callee;
-    b.to = $('e-to').value.trim();
-    b.purpose = $('e-purpose').value.trim();
-    b.goal = $('e-goal').value.trim();
-    b.mustAsk = $('e-must').value.split('\n').map((s) => s.trim()).filter(Boolean);
-    b.approvedInfo = $('e-approved').value.split('\n').map((s) => s.trim()).filter(Boolean).map((line) => {
+function messageEl(m) {
+  if (m.role === 'user') {
+    return `<div class="msg user"><div class="bubble">${esc(m.text)}</div></div>`;
+  }
+  const tools = (m.toolCalls || []).map(toolPillHtml).join('');
+  const cards = (m.cards || []).map((c) => (c.kind === 'brief' ? briefCardHtml(c) : '')).join('');
+  const text = m.text ? `<div class="ai-text">${md(m.text)}</div>` : '';
+  if (!text && !tools && !cards) return '';
+  return `<div class="msg assistant">
+    <div class="ai-avatar">AI</div>
+    <div class="ai-body">
+      ${tools ? `<div class="ai-tools">${tools}</div>` : ''}
+      ${text}
+      ${cards ? `<div class="ai-cards">${cards}</div>` : ''}
+    </div>
+  </div>`;
+}
+
+function renderMessages() {
+  const box = $('chat-msgs');
+  const chat = state.chat;
+  if (!chat) {
+    box.innerHTML = '';
+    return;
+  }
+  if (!chat.messages.length) {
+    box.innerHTML = `<div class="chat-empty">
+      <div class="ai-avatar big">AI</div>
+      <h2>What call do you need made?</h2>
+      <p class="muted">Tell me who to call, what you want, and anything it must never share. I'll draft the plan and show it here for you to confirm.</p>
+    </div>`;
+    return;
+  }
+  box.innerHTML = chat.messages.map(messageEl).join('');
+  scrollBottom(true);
+}
+
+function appendUserBubble(text) {
+  if ($('chat-msgs').querySelector('.chat-empty')) $('chat-msgs').innerHTML = '';
+  $('chat-msgs').insertAdjacentHTML('beforeend', messageEl({ role: 'user', text }));
+  scrollBottom(true);
+}
+
+function addLiveAssistant() {
+  if ($('chat-msgs').querySelector('.chat-empty')) $('chat-msgs').innerHTML = '';
+  $('chat-msgs').insertAdjacentHTML(
+    'beforeend',
+    `<div class="msg assistant" id="live-msg">
+      <div class="ai-avatar">AI</div>
+      <div class="ai-body">
+        <div class="ai-tools"></div>
+        <div class="ai-text"></div>
+        <div class="ai-cards"></div>
+        <div class="ai-err"></div>
+      </div>
+    </div>`
+  );
+  const el = $('live-msg');
+  scrollBottom(true);
+  return {
+    el,
+    text: '',
+    textEl: el.querySelector('.ai-text'),
+    toolsEl: el.querySelector('.ai-tools'),
+    cardsEl: el.querySelector('.ai-cards'),
+    errEl: el.querySelector('.ai-err'),
+    pills: new Map(),
+  };
+}
+
+async function streamPost(url, body, handlers) {
+  const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  if (!res.ok) {
+    let msg = `Request failed (${res.status})`;
+    try {
+      msg = (await res.json()).error || msg;
+    } catch {}
+    throw new Error(msg);
+  }
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let buf = '';
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let i;
+    while ((i = buf.indexOf('\n\n')) >= 0) {
+      const frame = buf.slice(0, i);
+      buf = buf.slice(i + 2);
+      let event = 'message';
+      let data = '';
+      for (const line of frame.split('\n')) {
+        if (line.startsWith('event:')) event = line.slice(6).trim();
+        else if (line.startsWith('data:')) data += line.slice(5).trim();
+      }
+      if (!data) continue;
+      try {
+        handlers[event]?.(JSON.parse(data));
+      } catch (err) {
+        console.error('[stream]', event, err);
+      }
+    }
+  }
+}
+
+function setBusy(busy) {
+  state.streaming = busy;
+  $('btn-send').disabled = busy;
+  $('chat-input').disabled = busy;
+}
+
+function makeHandlers(live) {
+  return {
+    user: (d) => appendUserBubble(d.message.text),
+    delta: (d) => {
+      live.text += d.text;
+      live.textEl.innerHTML = md(live.text);
+      scrollBottom();
+    },
+    tool_start: (d) => {
+      live.toolsEl.insertAdjacentHTML(
+        'beforeend',
+        `<div class="tool-pill running" data-tool-id="${esc(d.id)}"><span class="tool-ico"><span class="spin"></span></span><span class="tool-label">${esc(d.name)}…</span><span class="tool-sum"></span></div>`
+      );
+      live.pills.set(d.id, live.toolsEl.lastElementChild);
+      scrollBottom();
+    },
+    tool_end: (d) => {
+      const pill = live.pills.get(d.id);
+      if (!pill) return;
+      pill.className = 'tool-pill ' + (d.ok === false ? 'err' : 'ok');
+      pill.querySelector('.tool-ico').textContent = d.ok === false ? '!' : '✓';
+      pill.querySelector('.tool-label').textContent = d.label || d.name;
+      pill.querySelector('.tool-sum').textContent = d.summary || '';
+      scrollBottom();
+    },
+    card: (d) => {
+      if (d.card?.kind === 'brief') {
+        live.cardsEl.insertAdjacentHTML('beforeend', briefCardHtml(d.card));
+        scrollBottom(true);
+      }
+    },
+    card_update: () => {},
+    ui: (d) => {
+      if (d.kind === 'call' && d.callId) openPanel(d.callId);
+    },
+    settings: () => loadHealth(),
+    done: (d) => {
+      if (d.chat) {
+        state.chat = d.chat;
+        $('chat-title').textContent = d.chat.title || 'New conversation';
+        renderMessages();
+      }
+      loadRailChats();
+    },
+    error: (d) => {
+      live.errEl.textContent = 'Something went wrong: ' + d.error;
+    },
+  };
+}
+
+async function sendMessage(text) {
+  text = String(text || '').trim();
+  if (!text || state.streaming || !state.chat) return;
+  setBusy(true);
+  $('chat-input').value = '';
+  autoGrow();
+  appendUserBubble(text);
+  const live = addLiveAssistant();
+  try {
+    await streamPost(`/api/chats/${state.chat.id}/messages`, { text }, makeHandlers(live));
+  } catch (e) {
+    live.errEl.textContent = e.message;
+  } finally {
+    setBusy(false);
+    if (state.chat) renderMessages();
+    $('chat-input').focus();
+  }
+}
+
+async function runCardAction(action) {
+  if (state.streaming || !state.chat) return;
+  setBusy(true);
+  const live = addLiveAssistant();
+  try {
+    await streamPost(`/api/chats/${state.chat.id}/actions`, { action }, makeHandlers(live));
+  } catch (e) {
+    live.errEl.textContent = e.message;
+  } finally {
+    setBusy(false);
+    if (state.chat) renderMessages();
+  }
+}
+
+// composer
+const chatInput = $('chat-input');
+function autoGrow() {
+  chatInput.style.height = 'auto';
+  chatInput.style.height = Math.min(160, chatInput.scrollHeight) + 'px';
+}
+chatInput.addEventListener('input', autoGrow);
+chatInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+    e.preventDefault();
+    sendMessage(chatInput.value);
+  }
+});
+$('btn-send').addEventListener('click', () => sendMessage(chatInput.value));
+
+// ------------------------------------------------------------ brief card --
+
+function briefCardHtml(card) {
+  const b = card.brief || {};
+  const st = card.state || 'pending';
+  const badge = { pending: 'Awaiting your OK', confirmed: 'Calling…', simulated: 'Simulated call', cancelled: 'Not now' }[st] || '';
+  const approved = (b.approvedInfo || []).map((x) => `<span class="say"><b>${esc(x.label)}</b> ${esc(x.value)}</span>`).join('');
+  const actions =
+    st === 'pending'
+      ? `<div class="bcard-actions">
+          <button class="primary" data-card-action="confirm">Looks right — call now</button>
+          <button class="ghost" data-card-action="simulate">Try simulated call (free)</button>
+          <button class="ghost" data-card-action="edit">Edit details</button>
+          <button class="ghost subtle" data-card-action="cancel">Not now</button>
+        </div>
+        <div class="bcard-edit hidden">
+          <div class="two">
+            <div><label>Who to call</label><input data-f="callee" value="${esc(b.callee || '')}" /></div>
+            <div><label>Phone number (with country code)</label><input data-f="to" value="${esc(b.to || '')}" placeholder="+1 …" /></div>
+          </div>
+          <div><label>Why</label><input data-f="purpose" value="${esc(b.purpose || '')}" /></div>
+          <div><label>Goal — what “done” looks like</label><textarea data-f="goal" rows="2">${esc(b.goal || '')}</textarea></div>
+          <div><label>Must get before hanging up (one per line)</label><textarea data-f="mustAsk" rows="3">${esc((b.mustAsk || []).join('\n'))}</textarea></div>
+          <div><label>May share — one per line as “Label: value”</label><textarea data-f="approvedInfo" rows="3">${esc((b.approvedInfo || []).map((x) => `${x.label}: ${x.value}`).join('\n'))}</textarea></div>
+          <div><label>Never share (one per line)</label><textarea data-f="neverShare" rows="3">${esc((b.neverShare || []).join('\n'))}</textarea></div>
+          <div><label>Opening line when a person answers</label><textarea data-f="opening" rows="2">${esc(b.opening || '')}</textarea></div>
+          <div><label>Notes for the assistant</label><textarea data-f="notes" rows="2">${esc(b.notes || '')}</textarea></div>
+          <div class="bcard-actions"><button class="primary" data-card-action="save-edit">Save changes</button></div>
+        </div>`
+      : '';
+  return `<div class="bcard ${esc(st)}" data-card="brief">
+    <div class="bcard-head">
+      <div class="brief-avatar">AI</div>
+      <div class="bcard-who">
+        <div class="brief-callee">${esc(b.callee || 'Call')}</div>
+        <div class="brief-num">${b.to ? esc(prettyPhone(b.to)) : '<span class="warn">no number yet — edit to add one</span>'}</div>
+      </div>
+      <span class="bcard-state ${esc(st)}">${esc(badge)}</span>
+    </div>
+    <div class="brief-section"><h4>Why</h4><p>${esc(b.purpose || '')}</p></div>
+    <div class="brief-section"><h4>Goal — what done looks like</h4><p>${esc(b.goal || '')}</p></div>
+    ${b.mustAsk?.length ? `<div class="brief-section"><h4>It will get these before hanging up</h4><ul>${b.mustAsk.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
+    <div class="brief-section"><h4>It may share — only this</h4>
+      <div class="say-list">${approved || '<span class="muted">Nothing personal — it will only say why it is calling.</span>'}</div>
+    </div>
+    <div class="brief-section"><h4>It will never share</h4>
+      <div class="wont">${(b.neverShare || []).map((x) => `<span>${esc(x)}</span>`).join('') || '<span class="muted">—</span>'}</div>
+    </div>
+    ${b.opening ? `<div class="brief-section"><h4>When a person answers, it opens with</h4><div class="opening">“${esc(b.opening)}”</div></div>` : ''}
+    ${b.notes ? `<div class="brief-section"><h4>Notes</h4><p class="muted">${esc(b.notes)}</p></div>` : ''}
+    ${actions}
+  </div>`;
+}
+
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-card-action]');
+  if (!btn) return;
+  const action = btn.dataset.cardAction;
+  const cardEl = btn.closest('.bcard');
+  if (action === 'edit') {
+    cardEl.querySelector('.bcard-edit')?.classList.toggle('hidden');
+    return;
+  }
+  if (action === 'save-edit') {
+    saveBriefEdit(cardEl);
+    return;
+  }
+  runCardAction(action);
+});
+
+async function saveBriefEdit(cardEl) {
+  if (!state.chat || state.streaming) return;
+  const get = (f) => cardEl.querySelector(`[data-f="${f}"]`)?.value ?? '';
+  const lines = (v) => v.split('\n').map((s) => s.trim()).filter(Boolean);
+  const brief = {
+    callee: get('callee').trim(),
+    to: get('to').trim(),
+    purpose: get('purpose').trim(),
+    goal: get('goal').trim(),
+    mustAsk: lines(get('mustAsk')),
+    approvedInfo: lines(get('approvedInfo')).map((line) => {
       const i = line.indexOf(':');
       return i > 0 ? { label: line.slice(0, i).trim(), value: line.slice(i + 1).trim() } : { label: 'Info', value: line };
-    });
-    b.neverShare = $('e-never').value.split('\n').map((s) => s.trim()).filter(Boolean);
-    b.opening = $('e-opening').value.trim();
-    b.notes = $('e-notes').value.trim();
+    }),
+    neverShare: lines(get('neverShare')),
+    opening: get('opening').trim(),
+    notes: get('notes').trim(),
+  };
+  try {
+    const res = await fetch(`/api/chats/${state.chat.id}/brief`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ brief }) });
+    const chat = await res.json();
+    if (!res.ok) throw new Error(chat.error || 'Could not save');
+    state.chat = chat;
+    renderMessages();
+  } catch (err) {
+    alert(err.message);
   }
-  state.editing = !state.editing;
-  renderBrief();
+}
+
+// ------------------------------------------------------------- app panel --
+
+function showPanel() {
+  state.panel.open = true;
+  $('app-panel').classList.remove('hidden');
+  $('panel-entry').classList.add('hidden');
+  $('chat-wrap').classList.add('has-panel');
+  if (window.innerWidth < 1440 && window.innerWidth > 960) shell.classList.add('collapsed');
+}
+
+function hidePanel(silent = false) {
+  state.panel.open = false;
+  closePanelStream();
+  $('app-panel').classList.add('hidden');
+  $('chat-wrap').classList.remove('has-panel');
+  if (!silent) $('panel-entry').classList.add('hidden');
+}
+
+function closePanelStream() {
+  if (state.panel.es) state.panel.es.close();
+  state.panel.es = null;
+  clearInterval(state.panel.timer);
+  state.panel.timer = null;
+}
+
+function showPanelEntry(callId, text) {
+  state.panel.callId = callId;
+  $('panel-entry-text').textContent = text || 'Call in progress — open panel';
+  $('panel-entry').classList.remove('hidden');
+}
+$('panel-entry-btn').addEventListener('click', () => {
+  if (!state.panel.callId) return;
+  showPanel();
+  loadPanelCall(state.panel.callId);
 });
 
-$('btn-back').addEventListener('click', () => {
-  state.brief = null;
-  showCallSub('compose');
-});
-$('btn-dial').addEventListener('click', () => dial(false));
-$('btn-simulate').addEventListener('click', () => dial(true));
-
-async function dial(simulate) {
-  const err = $('brief-error');
-  err.classList.add('hidden');
-  if (!simulate && !state.brief.to) {
-    err.textContent = 'Add a phone number (Edit details), or try a simulated call first.';
-    err.classList.remove('hidden');
+function openPanel(callId) {
+  state.panel.callId = callId;
+  if (window.innerWidth <= 960) {
+    // Phones: don't push a drawer up by itself — leave an entry bar above the composer.
+    showPanelEntry(callId, 'Call in progress — open panel');
     return;
   }
-  const btn = simulate ? $('btn-simulate') : $('btn-dial');
-  const label = btn.textContent;
-  btn.disabled = true;
-  btn.textContent = simulate ? 'Starting…' : 'Dialing…';
-  try {
-    const res = await fetch('/api/calls', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ brief: state.brief, simulate }),
-    });
-    const data = await res.json();
-    if (!res.ok && !data.id) throw new Error(data.error || 'Could not place the call');
-    state.simulate = simulate;
-    location.hash = `#/call/${data.id}`;
-  } catch (e) {
-    err.textContent = e.message;
-    err.classList.remove('hidden');
-    btn.disabled = false;
-    btn.textContent = label;
+  showPanel();
+  loadPanelCall(callId);
+}
+
+$('panel-close').addEventListener('click', () => hidePanel());
+$('btn-panel').addEventListener('click', () => {
+  if (state.panel.open) {
+    hidePanel();
+    if (state.panel.callId) showPanelEntry(state.panel.callId, 'Open call panel');
+  } else if (state.panel.callId) {
+    showPanel();
+    loadPanelCall(state.panel.callId);
   }
-}
+});
 
-// ------------------------------------------------------------- live call --
-
-function closeStream() {
-  if (state.es) state.es.close();
-  state.es = null;
-  clearInterval(state.timer);
-  state.timer = null;
-}
-
-async function openCall(id) {
-  closeStream();
-  state.callId = id;
-  state.rec = null;
-  state.simulate = false;
+async function loadPanelCall(callId) {
+  closePanelStream();
+  state.panel.rec = null;
+  $('panel-title').textContent = 'Call';
+  $('panel-body').innerHTML = `<div class="panel-loading">Loading call…</div>`;
   let rec;
   try {
-    const res = await fetch(`/api/calls/${id}`);
-    if (!res.ok) throw new Error('No such call');
+    const res = await fetch(`/api/calls/${callId}`);
+    if (!res.ok) throw new Error('not found');
     rec = await res.json();
   } catch {
-    location.hash = '#/history';
+    $('panel-body').innerHTML = `<div class="panel-loading">That call could not be found.</div>`;
     return;
   }
-  state.rec = rec;
-  showMain('call');
-  if (rec.report && rec.reportStatus === 'ready' && ['ended', 'failed'].includes(rec.status)) {
-    showCallSub('report');
-    renderReport();
-    return;
+  if (state.panel.callId !== callId) return;
+  state.panel.rec = rec;
+  renderPanel();
+  const finished = ['ended', 'failed'].includes(rec.status) && rec.reportStatus === 'ready';
+  if (!finished) {
+    state.panel.es = new EventSource(`/api/calls/${callId}/events`);
+    state.panel.es.addEventListener('update', (e) => {
+      const r = JSON.parse(e.data);
+      if (r.id !== state.panel.callId) return;
+      state.panel.rec = r;
+      if (state.panel.open) renderPanel();
+      if (['ended', 'failed'].includes(r.status) && r.reportStatus === 'ready' && state.panel.es) {
+        state.panel.es.close();
+        state.panel.es = null;
+        clearInterval(state.panel.timer);
+        state.panel.timer = null;
+        loadRailChats();
+      }
+    });
   }
-  if (['ended', 'failed'].includes(rec.status)) {
-    // ended, report still being written (or failed)
-    showCallSub('report');
-    renderReport();
-    state.es = new EventSource(`/api/calls/${id}/events`);
-    state.es.addEventListener('update', (e) => applyRec(JSON.parse(e.data)));
-    return;
-  }
-  showCallSub('live');
-  renderLive();
-  state.es = new EventSource(`/api/calls/${id}/events`);
-  state.es.addEventListener('update', (e) => applyRec(JSON.parse(e.data)));
-  state.timer = setInterval(tickTimer, 1000);
-}
-
-function applyRec(rec) {
-  if (rec.id !== state.callId) return;
-  state.rec = rec;
-  const done = ['ended', 'failed'].includes(rec.status);
-  if (state.route !== 'call') return;
-  const onLive = !$('view-live').classList.contains('hidden');
-  if (done && rec.reportStatus === 'ready' && rec.report) {
-    if (onLive) {
-      closeStream();
-      showCallSub('report');
-    }
-    if (!$('view-report').classList.contains('hidden')) renderReport();
-  } else if (onLive) {
-    renderLive();
-  }
-}
-
-function tickTimer() {
-  const r = state.rec;
-  if (!r) return;
-  const el = $('live-timer');
-  if (!el) return;
-  const start = Date.parse(r.answeredAt || r.createdAt);
-  const end = r.endedAt ? Date.parse(r.endedAt) : Date.now();
-  el.textContent = fmtTime((end - start) / 1000);
+  state.panel.timer = setInterval(() => {
+    const r = state.panel.rec;
+    const el = $('panel-timer');
+    if (!r || !el) return;
+    const start = Date.parse(r.answeredAt || r.createdAt);
+    const end = r.endedAt ? Date.parse(r.endedAt) : Date.now();
+    el.textContent = fmtTime((end - start) / 1000);
+  }, 1000);
 }
 
 function transcriptItems(r) {
@@ -434,62 +771,16 @@ function transcriptHtml(r) {
     .join('');
 }
 
-function renderLive() {
-  const r = state.rec;
-  if (!r) return;
-  const b = r.brief || {};
-  const ended = ['ended', 'failed'].includes(r.status);
-  const waiting = r.status === 'in_progress' && /^Waiting/i.test(r.statusDetail || '');
-
-  let statusText = r.statusDetail || 'Dialing…';
-  if (ended && r.reportStatus === 'working') statusText = 'Call ended — writing your report…';
-  if (ended && r.reportStatus === 'failed') statusText = 'Call ended — report could not be written';
-  $('live-status').textContent = statusText;
-  $('live-to').textContent = `${b.callee || 'Calling'} · ${r.simulate ? 'simulated line' : prettyPhone(r.to)}`;
-  $('live-goal').textContent = b.goal || b.purpose || '';
-  $('live-dot').className = 'dot' + (ended ? ' ended' : waiting ? ' waiting' : '');
-  $('btn-hangup').classList.toggle('hidden', ended);
-  $('hold-banner').classList.toggle('hidden', !waiting);
-  $('live-foot').textContent = r.simulate
-    ? 'Simulated call — no real phone line, no cost. Same assistant, same menu, hold and rep.'
-    : 'Live transcript · the assistant introduces itself as an AI calling on your behalf · call is transcribed for your report';
-  tickTimer();
-
-  const box = $('live-transcript');
-  const items = transcriptItems(r);
-  const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
-  box.innerHTML =
-    items.length === 0
-      ? `<div class="muted" style="text-align:center;margin:auto">${r.status === 'dialing' || r.status === 'ringing' ? 'Waiting for someone to pick up…' : 'Listening…'}</div>`
-      : transcriptHtml(r);
-  if (nearBottom || items.length <= 2) box.scrollTop = box.scrollHeight;
-}
-
-$('btn-hangup').addEventListener('click', async () => {
-  if (!state.callId) return;
-  $('btn-hangup').disabled = true;
-  try {
-    await fetch(`/api/calls/${state.callId}/hangup`, { method: 'POST' });
-  } catch {}
-  $('btn-hangup').disabled = false;
-});
-
-// ---------------------------------------------------------------- report --
-
-function renderReport() {
-  const r = state.rec;
-  if (!r) return;
+function reportCardHtml(r) {
   const rep = r.report;
   const b = r.brief || {};
-  const body = $('report-body');
   if (!rep) {
-    body.innerHTML = `<div class="report-card"><div class="muted">Writing your report…</div></div>`;
-    return;
+    return `<div class="report-card"><div class="muted">Writing your report…</div></div>`;
   }
   const refs = (rep.referenceNumbers || [])
     .map((x) => `<div class="ref"><div class="ref-label">${esc(x.label)}</div><div class="ref-value">${esc(x.value)}</div></div>`)
     .join('');
-  body.innerHTML = `<div class="report-card">
+  return `<div class="report-card">
     <span class="outcome ${esc(rep.outcome)}">${esc(outcomeLabel(rep.outcome))}</span>
     <div class="report-headline">${esc(rep.headline)}</div>
     <p class="report-summary">${esc(rep.summary)}</p>
@@ -519,25 +810,130 @@ function renderReport() {
   </div>`;
 }
 
-$('btn-new').addEventListener('click', () => {
-  closeStream();
-  state.brief = null;
-  state.callId = null;
-  state.rec = null;
-  $('request').value = '';
-  $('to').value = '';
-  location.hash = '#/call';
+function renderPanel() {
+  const r = state.panel.rec;
+  if (!r) return;
+  const ended = ['ended', 'failed'].includes(r.status);
+  const ready = r.reportStatus === 'ready' && r.report;
+  const b = r.brief || {};
+  $('panel-title').textContent = ready ? 'Call report' : ended ? 'Call ended' : r.simulate ? 'Simulated call' : 'Live call';
+  const body = $('panel-body');
+  if (ready) {
+    body.innerHTML = reportCardHtml(r);
+    body.scrollTop = 0;
+    return;
+  }
+  const waiting = r.status === 'in_progress' && /^Waiting/i.test(r.statusDetail || '');
+  let statusText = r.statusDetail || 'Dialing…';
+  if (ended && r.reportStatus === 'working') statusText = 'Call ended — writing your report…';
+  if (ended && r.reportStatus === 'failed') statusText = 'Call ended — report could not be written';
+  const items = transcriptItems(r);
+  const nearBottom = body.scrollHeight - body.scrollTop - body.clientHeight < 120;
+  body.innerHTML = `<div class="plive">
+    <div class="plive-head">
+      <span class="dot ${ended ? 'ended' : waiting ? 'waiting' : ''}"></span>
+      <div class="plive-state">
+        <div class="live-status">${esc(statusText)}</div>
+        <div class="muted">${esc(b.callee || 'Calling')} · ${r.simulate ? 'simulated line' : esc(prettyPhone(r.to))}</div>
+      </div>
+      <div class="timer" id="panel-timer">${fmtTime(r.endedAt ? r.durationSec : (Date.now() - Date.parse(r.answeredAt || r.createdAt)) / 1000)}</div>
+      ${ended ? '' : `<button class="danger sm" id="panel-hangup">End call</button>`}
+    </div>
+    ${
+      waiting
+        ? `<div class="hold-banner"><span class="eq"><i></i><i></i><i></i></span><span>Waiting on the line — the assistant stays quiet until someone speaks.</span></div>`
+        : ''
+    }
+    <div class="goal-line"><span class="goal-label">Goal</span><span>${esc(b.goal || b.purpose || '')}</span></div>
+    <div class="transcript" id="panel-transcript">${
+      items.length ? transcriptHtml(r) : `<div class="muted" style="text-align:center;margin:auto">${r.status === 'dialing' || r.status === 'ringing' ? 'Waiting for someone to pick up…' : 'Listening…'}</div>`
+    }</div>
+    <div class="live-foot muted">${r.simulate ? 'Simulated call — no real phone line, no cost. Same assistant, same menu, hold and rep.' : 'Live transcript · the assistant introduces itself as an AI calling on your behalf · call is transcribed for your report'}</div>
+  </div>`;
+  if (nearBottom) {
+    const tr = $('panel-transcript');
+    if (tr) tr.scrollTop = tr.scrollHeight;
+  }
+}
+
+$('panel-body').addEventListener('click', async (e) => {
+  if (!e.target.closest('#panel-hangup')) return;
+  const id = state.panel.callId;
+  if (!id) return;
+  e.target.disabled = true;
+  try {
+    await fetch(`/api/calls/${id}/hangup`, { method: 'POST' });
+  } catch {}
 });
 
-$('btn-again').addEventListener('click', () => {
-  closeStream();
-  if (state.rec?.brief) {
-    state.brief = { ...state.rec.brief, to: state.rec.brief.to || state.rec.to };
-    state.editing = false;
-    state.callId = null;
-    location.hash = '#/call';
+// -------------------------------------------------------- full-page report --
+
+async function loadReportPage(id) {
+  closeReportStream();
+  state.report.callId = id;
+  state.report.rec = null;
+  $('report-body').innerHTML = `<div class="report-card"><div class="muted">Loading…</div></div>`;
+  let rec;
+  try {
+    const res = await fetch(`/api/calls/${id}`);
+    if (!res.ok) throw new Error('not found');
+    rec = await res.json();
+  } catch {
+    $('report-body').innerHTML = `<div class="report-card"><div class="muted">That call could not be found.</div></div>`;
+    return;
   }
+  state.report.rec = rec;
+  $('report-body').innerHTML = reportCardHtml(rec);
+  if (!(['ended', 'failed'].includes(rec.status) && rec.reportStatus === 'ready')) {
+    state.report.es = new EventSource(`/api/calls/${id}/events`);
+    state.report.es.addEventListener('update', (e) => {
+      const r = JSON.parse(e.data);
+      if (r.id !== state.report.callId) return;
+      state.report.rec = r;
+      $('report-body').innerHTML = reportCardHtml(r);
+      if (['ended', 'failed'].includes(r.status) && r.reportStatus === 'ready') closeReportStream();
+    });
+  }
+}
+function closeReportStream() {
+  if (state.report.es) state.report.es.close();
+  state.report.es = null;
+}
+$('btn-ask-again').addEventListener('click', () => {
+  const id = state.report.callId;
+  if (id) startChatWith(`Call them again — use the plan from call ${id}.`);
 });
+
+// --------------------------------------------------------------- history --
+
+async function loadHistory() {
+  const box = $('history-list');
+  box.innerHTML = `<div class="history-empty">Loading…</div>`;
+  try {
+    const { calls } = await (await fetch('/api/calls')).json();
+    if (!calls?.length) {
+      box.innerHTML = `<div class="history-empty">
+        <b>No calls yet</b>
+        When Call 4 Me makes a call for you, it will show up here with its report and full conversation.
+        <div><a class="primary" href="#/">Start a conversation →</a></div>
+      </div>`;
+      return;
+    }
+    let html = '';
+    let lastDay = '';
+    for (const c of calls) {
+      const d = dayLabel(c.createdAt);
+      if (d !== lastDay) {
+        html += `<div class="history-day">${esc(d)}</div>`;
+        lastDay = d;
+      }
+      html += callItem(c);
+    }
+    box.innerHTML = html;
+  } catch (e) {
+    box.innerHTML = `<div class="history-empty"><b>Couldn't load calls</b>${esc(e.message)}</div>`;
+  }
+}
 
 // -------------------------------------------------------------- settings --
 
@@ -547,8 +943,6 @@ async function loadSettings() {
   msg.className = 'settings-msg';
   try {
     const s = await (await fetch('/api/settings')).json();
-    state.settings = s;
-
     const providerName = { fireworks: 'Fireworks Nexus', anthropic: 'Anthropic', openai: 'OpenAI' }[s.llm.provider] || s.llm.provider;
     const shortModel = (s.llm.model || '').split('/').pop();
     $('settings-status').innerHTML = `
@@ -580,6 +974,7 @@ async function loadSettings() {
     $('s-hotline').value = s.demo.hotlineNumber || '';
     $('s-company').value = s.demo.company || '';
   } catch (e) {
+    msg.textContent = '';
     msg.textContent = "Couldn't load settings: " + e.message;
     msg.className = 'settings-msg err';
   }
