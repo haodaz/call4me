@@ -13,7 +13,8 @@ import { createCall, getCall, listCalls, updateCall, addTimeline, subscribe } fr
 import { publicSettings, saveSettings, testTwilio } from './settings.js';
 import { createChat, getChat, listChats, deleteChat, persist } from './chat-store.js';
 import { runAgentTurn, runCardAction, pushUserMessage } from './workbench.js';
-import { readProfile, removeFact, removeFollowup, setFollowupStatus } from './profile.js';
+import { readProfile, removeFact, removeFollowup, setFollowupStatus, addFacts, addFollowups } from './profile.js';
+import { announceCallEnd } from './announce.js';
 
 const app = express();
 app.use((req, res, next) => {
@@ -83,6 +84,16 @@ app.delete('/api/profile/followups/:id', (req, res) => {
 
 app.post('/api/profile/followups/:id/status', (req, res) => {
   setFollowupStatus([req.params.id], req.body?.status === 'dismissed' ? 'dismissed' : 'done');
+  res.json({ profile: readProfile() });
+});
+
+// The person adds something to remember themselves (from the About you page).
+app.post('/api/profile', (req, res) => {
+  const { type, kind, text } = req.body || {};
+  const t = String(text || '').trim();
+  if (!t) return res.status(400).json({ error: 'Write something to remember first.' });
+  if (type === 'followup') addFollowups([{ text: t }], 'manual');
+  else addFacts([{ kind: ['person', 'preference', 'account', 'situation', 'rule'].includes(kind) ? kind : 'person', text: t }], 'manual');
   res.json({ profile: readProfile() });
 });
 
@@ -595,6 +606,7 @@ async function finishCall(callId, reason) {
   console.log(`[call ${callId}] finished — ${reason} (${durationSec}s)`);
   if (rec.transcript.length > 0) {
     await makeReport(callId);
+    announceCallEnd(callId);
   } else {
     updateCall(callId, {
       report: {
@@ -609,6 +621,7 @@ async function finishCall(callId, reason) {
       },
       reportStatus: 'ready',
     });
+    announceCallEnd(callId);
   }
 }
 

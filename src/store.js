@@ -14,7 +14,7 @@ const listeners = new Map(); // id -> Set<fn>
 
 const newId = () => 'call_' + Date.now().toString(36) + crypto.randomBytes(3).toString('hex');
 
-export function createCall({ brief, to, from, simulate = false }) {
+export function createCall({ brief, to, from, simulate = false, chatId = null }) {
   const rec = {
     id: newId(),
     createdAt: new Date().toISOString(),
@@ -22,6 +22,7 @@ export function createCall({ brief, to, from, simulate = false }) {
     to,
     from,
     simulate,
+    chatId,
     twilioSid: null,
     status: 'draft', // draft | dialing | ringing | in_progress | ended | failed
     statusDetail: 'Ready',

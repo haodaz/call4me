@@ -138,7 +138,7 @@ ${todos}`;
  * person, and follow-ups worth remembering. Fire-and-forget, never throws.
  */
 export async function learnFromCall(rec) {
-  if (!rec?.report) return;
+  if (!rec?.report) return { facts: [], followups: [] };
   try {
     const { report } = rec;
     const payload = {
@@ -165,7 +165,7 @@ export async function learnFromCall(rec) {
         'Follow-ups are concrete next actions with any date/time given, e.g. "Call Northstar after Thursday to confirm the technician came". ' +
         'At most 4 facts and 2 follow-ups; empty arrays if nothing is worth keeping.',
       messages: [{ role: 'user', content: JSON.stringify(payload) }],
-      maxTokens: 500,
+      maxTokens: 1400,
     });
     logUsage({ stage: 'profile-learn', callId: rec.id, provider: res.provider, ...res.usage, ...res.timing });
     const data = res.data || {};
@@ -174,8 +174,10 @@ export async function learnFromCall(rec) {
     if (facts.length || todos.length) {
       console.log(`[profile] learned from call ${rec.id}: +${facts.length} facts, +${todos.length} follow-ups`);
     }
+    return { facts, followups: todos };
   } catch (err) {
     console.warn(`[profile] learnFromCall ${rec.id} failed:`, err.message);
+    return { facts: [], followups: [] };
   }
 }
 

@@ -4,6 +4,7 @@ import { streamChat } from './llm.js';
 import { repSystemPrompt } from './demo.js';
 import { buildReport } from './report.js';
 import { learnFromCall } from './profile.js';
+import { announceCallEnd } from './announce.js';
 import { config, logUsage } from './config.js';
 
 /**
@@ -15,8 +16,8 @@ import { config, logUsage } from './config.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export async function runSimulation({ brief, holdSeconds = 5 }) {
-  const rec = createCall({ brief, to: brief.to || 'simulated', from: 'simulated', simulate: true });
+export async function runSimulation({ brief, holdSeconds = 5, chatId = null }) {
+  const rec = createCall({ brief, to: brief.to || 'simulated', from: 'simulated', simulate: true, chatId });
   updateCall(rec.id, { status: 'in_progress', statusDetail: 'Connected (simulated line)', answeredAt: new Date().toISOString() });
   addTimeline(rec.id, 'status', 'Simulated call — no phone line, no cost');
 
@@ -64,6 +65,7 @@ export async function runSimulation({ brief, holdSeconds = 5 }) {
     });
     addTimeline(rec.id, 'status', reason);
     await makeReport(rec.id);
+    announceCallEnd(rec.id);
   }
 
   // The rep answers each completed caller turn (unless the caller hung up).
@@ -132,8 +134,8 @@ export async function makeReport(callId) {
       meta: { id: rec.id, durationSec: rec.durationSec },
     });
     updateCall(callId, { report, reportStatus: 'ready' });
-    // Remember what this call taught us (facts about the person + follow-ups). Background, never blocks.
-    learnFromCall(getCall(callId)).catch(() => {});
+    // Remember what this call taught us (facts about the person + follow-ups) before announcing the end.
+    await learnFromCall(getCall(callId)).catch(() => {});
     return report;
   } catch (err) {
     console.warn(`[report ${callId}] failed:`, err.message);

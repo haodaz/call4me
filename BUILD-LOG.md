@@ -105,4 +105,27 @@ Elodie's steer: the AI should not only understand one request — it should buil
 - Simulated call to completion → `learnFromCall`: +2 facts, +2 follow-ups ("Be available at home Thursday 1–5 PM…", "Check the next Northstar Internet bill for the $12 outage credit").
 - About you page lists 7 facts + 2 follow-ups; home strip shows both follow-ups.
 
+
+
+---
+
+## 2026-12-16 (Wed), late — completeness & polish pass
+
+Elodie's ask: what else could improve completeness and polish → picked all of it.
+
+| # | Work | Through Nexus? | Notes |
+|---|------|----------------|-------|
+| 1 | Call-end loop: `src/announce.js` — when a call ends (real via `finishCall`, simulated via `simulate.js`), the assistant posts a note in the chat it came from (outcome + headline, what needs the person, follow-ups just added, report is in the panel). The open chat picks it up when the panel's report becomes ready | yes | call record now stores `chatId`; `learnFromCall` runs before the note so follow-ups are named; token budget raised to 1400 (500 was eaten by reasoning) |
+| 2 | Plan card after confirming shows **Open call & report →** (`card.callId`) | | |
+| 3 | Message segments: assistant messages keep the true order of text / tool pill / card (`segments[]`); live streaming appends in the same order | | old chats fall back to the previous layout |
+| 4 | **Stop** button while the assistant is answering (AbortController; button turns into a square, chat refreshes quietly) | | |
+| 5 | Delete conversation: two-tap inline confirm ("Delete?") instead of `window.confirm` | | |
+| 6 | Favicon (indigo phone mark), per-conversation tab title | | |
+| 7 | About you: **Add something to remember** form (About me / Preference / Account / Rule / Situation / To-do) → `POST /api/profile` | | |
+| 8 | Home: phone-service status line (connected + calling number + brain, or an amber "not connected yet" hint) | | |
+| 9 | Report page: **← Back to conversation** when the call came from a chat | | |
+| 10 | Phone CSS: to-do rows stack, profile add form stacks | | |
+
+**Verified:** simulated call → chat shows the call-end note (twice in the test chat only because the debug script ran it once more), card shows *Open call & report →*; segments order `tool, card, text`; About you add form adds a preference; report page back link points at the chat; home status line reads "Phone service connected · Calling from +1 (332) 237-2143 · Brain fireworks · nexus"; Stop button toggles Send ⇄ Stop and aborts; phone screenshots at 390 px show no overflow.
+
 **Next:** retry the real call to Elodie's phone (through the chat workbench), then the demo video.

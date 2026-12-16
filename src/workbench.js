@@ -292,9 +292,11 @@ async function runTool(name, input, ctx) {
       if (!brief || !brief.goal) throw new Error('There is no confirmed brief to call. Call draft_brief first and let the person confirm the card.');
       const to = normalizePhone(brief.to || '');
       if (!simulate && !to) throw new Error('The brief has no phone number yet. Ask the person for the number, or use draft_brief again with it.');
+      const briefCard = [...chat.messages].reverse().flatMap((m) => m.cards || []).find((c) => c.kind === 'brief');
       if (simulate) {
-        const { callId } = await runSimulation({ brief: { ...brief, to: to || '' } });
+        const { callId } = await runSimulation({ brief: { ...brief, to: to || '' }, chatId: chat.id });
         chat.activeCallId = callId;
+        if (briefCard) briefCard.callId = callId;
         emit('ui', { kind: 'call', callId });
         return {
           result: { callId, simulate: true, note: 'Simulated call started. A live panel is available (on a computer it opens on the right; on a phone the person taps the bar above the message box). A report follows when it ends.' },
@@ -305,7 +307,7 @@ async function runTool(name, input, ctx) {
       if (!/^https:\/\//.test(ctx.baseUrl)) {
         throw new Error('PUBLIC_BASE_URL must be a public https address (the tunnel to this computer) before real calls can be placed. Ask the person to set it in Settings or tell you the tunnel address.');
       }
-      const rec = createCall({ brief: { ...brief, to }, to, from: config.twilio.phoneNumber });
+      const rec = createCall({ brief: { ...brief, to }, to, from: config.twilio.phoneNumber, chatId: chat.id });
       updateCall(rec.id, { status: 'dialing', statusDetail: 'Dialing…' });
       addTimeline(rec.id, 'status', `Dialing ${prettyPhone(to)}`);
       try {
@@ -324,6 +326,7 @@ async function runTool(name, input, ctx) {
         throw new Error(`Twilio could not place the call: ${err.message}`);
       }
       chat.activeCallId = rec.id;
+      if (briefCard) briefCard.callId = rec.id;
       emit('ui', { kind: 'call', callId: rec.id });
       return {
         result: { callId: rec.id, simulate: false, note: 'The call is being placed. A live panel is available (on a computer it opens on the right; on a phone the person taps the bar above the message box). A report follows when it ends.' },
@@ -401,7 +404,7 @@ ${recent.length ? recent.join('\n') : '- (none yet)'}`;
  */
 export async function runAgentTurn(chat, ctx) {
   const emit = ctx.emit;
-  const assistantMsg = { id: newMessageId(), role: 'assistant', text: '', at: new Date().toISOString(), toolCalls: [], cards: [] };
+  const assistantMsg = { id: newMessageId(), role: 'assistant', text: '', at: new Date().toISOString(), toolCalls: [], cards: [], segments: [] };
   chat.messages.push(assistantMsg);
 
   for (let step = 0; step < 6; step++) {
@@ -414,6 +417,9 @@ export async function runAgentTurn(chat, ctx) {
           tools: TOOLS,
           onText: (t) => {
             assistantMsg.text += t;
+            const last = assistantMsg.segments[assistantMsg.segments.length - 1];
+            if (last && last.type === 'text') last.text += t;
+            else assistantMsg.segments.push({ type: 'text', text: t });
             emit('delta', { text: t });
           },
         });
@@ -444,10 +450,13 @@ export async function runAgentTurn(chat, ctx) {
         out = { result: { error: err.message }, label: call.name, summary: err.message, ok: false };
       }
       chat.history.push({ role: 'tool', tool_call_id: call.id, content: clip(out.result) });
-      assistantMsg.toolCalls.push({ id: call.id, name: call.name, args: call.args || {}, label: out.label, summary: out.summary, ok: out.ok !== false });
+      const entry = { id: call.id, name: call.name, args: call.args || {}, label: out.label, summary: out.summary, ok: out.ok !== false };
+      assistantMsg.toolCalls.push(entry);
+      assistantMsg.segments.push({ type: 'tool', ...entry });
       emit('tool_end', { id: call.id, name: call.name, label: out.label, summary: out.summary, ok: out.ok !== false });
       if (out.card) {
         assistantMsg.cards.push(out.card);
+        assistantMsg.segments.push({ type: 'card', index: assistantMsg.cards.length - 1 });
         emit('card', { card: out.card });
       }
       if (out.ui) emit('ui', out.ui);
@@ -501,7 +510,7 @@ export async function runCardAction(chat, action, ctx) {
 
   // Record the tool call in the transcript and model history exactly as the agent would.
   const toolId = 'call_' + Math.random().toString(36).slice(2, 10);
-  const assistantMsg = { id: newMessageId(), role: 'assistant', text: '', at: new Date().toISOString(), toolCalls: [], cards: [] };
+  const assistantMsg = { id: newMessageId(), role: 'assistant', text: '', at: new Date().toISOString(), toolCalls: [], cards: [], segments: [] };
   chat.messages.push(assistantMsg);
   chat.history.push({ role: 'assistant', content: null, tool_calls: [{ id: toolId, type: 'function', function: { name: 'place_call', arguments: JSON.stringify({ simulate }) } }] });
   emit('tool_start', { id: toolId, name: 'place_call', args: { simulate } });
@@ -512,7 +521,9 @@ export async function runCardAction(chat, action, ctx) {
     out = { result: { error: err.message }, label: 'place_call', summary: err.message, ok: false };
   }
   chat.history.push({ role: 'tool', tool_call_id: toolId, content: clip(out.result) });
-  assistantMsg.toolCalls.push({ id: toolId, name: 'place_call', args: { simulate }, label: out.label, summary: out.summary, ok: out.ok !== false });
+  const actionEntry = { id: toolId, name: 'place_call', args: { simulate }, label: out.label, summary: out.summary, ok: out.ok !== false };
+  assistantMsg.toolCalls.push(actionEntry);
+  assistantMsg.segments.push({ type: 'tool', ...actionEntry });
   emit('tool_end', { id: toolId, name: 'place_call', label: out.label, summary: out.summary, ok: out.ok !== false });
   if (out.ui) emit('ui', out.ui);
   persist(chat);

@@ -85,6 +85,25 @@ export function persist(chat) {
   }
 }
 
+/** The conversation that started (or last looked at) this call, if any. */
+export function findChatByCall(callId) {
+  for (const chat of chats.values()) if (chat.activeCallId === callId) return chat;
+  // Not in memory yet: check the files on disk.
+  try {
+    for (const f of fs.readdirSync(chatsDir)) {
+      if (!f.endsWith('.json')) continue;
+      try {
+        const chat = JSON.parse(fs.readFileSync(path.join(chatsDir, f), 'utf8'));
+        if (chat?.activeCallId === callId) {
+          chats.set(chat.id, chat);
+          return chat;
+        }
+      } catch {}
+    }
+  } catch {}
+  return null;
+}
+
 export function newMessageId() {
   return 'm_' + crypto.randomBytes(4).toString('hex');
 }
