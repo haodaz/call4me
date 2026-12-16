@@ -59,8 +59,6 @@ export function repTwiml(base, { queue, company }) {
     <ConversationRelay
       url="${escapeXml(wsUrl)}"
       language="en-US"
-      ttsProvider="Amazon"
-      voice="${VOICE}"
       welcomeGreeting="${escapeXml(greeting)}"
       welcomeGreetingInterruptible="speech"
       interruptible="any"

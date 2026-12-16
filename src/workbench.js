@@ -24,6 +24,7 @@ You are talking with the person inside the Call 4 Me web app. You can use tools 
 How the workbench works:
 - When the person describes a call they need made (who to call, what they want, what may or must never be shared), call draft_brief. It turns their words into a call brief and shows a confirmation card in the chat. The card is the only place a call is started from. NEVER call place_call yourself in the same turn as draft_brief — wait for the person to confirm. If they ask for changes, call draft_brief again with their updated request. To start again from a past call's plan, call draft_brief with fromCallId.
 - When the person confirms by clicking the card, the app runs place_call for them. Only call place_call yourself if the person's message clearly says to dial now (e.g. "call now", "打吧").
+- Calls are spoken in the default call language from settings (usually English). If the person says the other side speaks another language ("call them in Chinese", "打给中文客服"), pass language (BCP-47, e.g. zh-CN) to draft_brief for that call.
 - To talk about a past call, call list_calls and then get_call for the one they mean. get_call also opens that call's report in the side panel.
 - Settings: get_settings shows what is connected (secrets are never returned). update_settings changes the person's name, Twilio number, Account SID, auth token, tunnel address, or demo hotline. If the person gives you a credential, pass it straight to update_settings and never repeat it back in your reply. test_twilio checks whether the saved Twilio credentials work. If something is missing for real calls, say exactly what is missing and offer to set it.
 - end_call hangs up a call that is in progress.
@@ -69,6 +70,7 @@ export const TOOLS = [
           publicBaseUrl: { type: 'string', description: 'Public https tunnel address to this computer' },
           demoHotlineNumber: { type: 'string', description: 'Number that answers with the simulated demo hotline; empty = same as the calling number' },
           demoCompany: { type: 'string', description: 'Company name the demo hotline plays' },
+          callLanguage: { type: 'string', description: 'Default language for calls (BCP-47): en-US, en-GB, zh-CN, es-ES, ja-JP, fr-FR, ko-KR, de-DE. For one call in another language, pass language to draft_brief instead.' },
         },
       },
     },
@@ -107,6 +109,7 @@ export const TOOLS = [
         properties: {
           request: { type: 'string', description: 'The person\'s request in their own words, complete' },
           to: { type: 'string', description: 'Phone number to call, if the person gave it separately from the request' },
+          language: { type: 'string', description: 'BCP-47 code of the language the other side speaks, when it is not the default (e.g. zh-CN, es-ES, ja-JP, fr-FR, ko-KR, de-DE, en-GB). Use it when the person says the company speaks another language ("call in Chinese", "打给中文客服"). Omit for the default call language.' },
           fromCallId: { type: 'string', description: 'Reuse the brief of this past call instead of drafting a new one' },
         },
       },
@@ -220,6 +223,7 @@ async function runTool(name, input, ctx) {
       if (input.publicBaseUrl !== undefined) changed.push('public address');
       if (input.demoHotlineNumber !== undefined) changed.push('demo hotline');
       if (input.demoCompany !== undefined) changed.push('demo company');
+      if (input.callLanguage !== undefined) changed.push('call language');
       emit('settings', after);
       return {
         result: { saved: true, changed, settings: after, note: 'Secrets were saved; they are not shown back. Do not repeat them in your reply.' },
@@ -275,7 +279,7 @@ async function runTool(name, input, ctx) {
         brief = { ...old.brief, to: normalizePhone(input.to || old.brief.to || old.to || '') };
       } else {
         if (!input.request || !String(input.request).trim()) throw new Error('draft_brief needs the person\'s request text.');
-        brief = await draftBrief({ request: String(input.request), to: normalizePhone(input.to || ''), name: config.userName });
+        brief = await draftBrief({ request: String(input.request), to: normalizePhone(input.to || ''), name: config.userName, language: input.language || config.tts.language });
       }
       chat.pendingBrief = brief;
       const card = { kind: 'brief', brief, state: 'pending' };

@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { config, rootDir } from './config.js';
 import { normalizePhone, prettyPhone } from './brief.js';
+import { CALL_LANGUAGES, findLanguage, languageName } from './languages.js';
 
 /**
  * Settings the person can change from the web page.
@@ -65,6 +66,9 @@ export function publicSettings() {
       phonePretty: t.phoneNumber ? prettyPhone(t.phoneNumber) : '',
     },
     publicBaseUrl: config.publicBaseUrl,
+    callLanguage: config.tts.language,
+    callLanguageName: languageName(config.tts.language),
+    languages: CALL_LANGUAGES.map((l) => ({ code: l.code, name: l.name })),
     demo: {
       hotlineNumber: config.demo.hotlineNumber,
       hotlinePretty: config.demo.hotlineNumber ? prettyPhone(config.demo.hotlineNumber) : '',
@@ -121,6 +125,12 @@ export function saveSettings(input = {}) {
     updates.DEMO_COMPANY = company;
   }
 
+  if (input.callLanguage !== undefined) {
+    const lang = findLanguage(String(input.callLanguage).trim());
+    if (!lang) errors.push('Call language should be one of: ' + CALL_LANGUAGES.map((l) => l.code).join(', ') + '.');
+    else updates.CALL_LANGUAGE = lang.code;
+  }
+
   if (errors.length) {
     const err = new Error(errors.join(' '));
     err.status = 400;
@@ -137,6 +147,7 @@ export function saveSettings(input = {}) {
   if (updates.PUBLIC_BASE_URL !== undefined) config.publicBaseUrl = updates.PUBLIC_BASE_URL;
   if (updates.DEMO_HOTLINE_NUMBER !== undefined) config.demo.hotlineNumber = updates.DEMO_HOTLINE_NUMBER || config.twilio.phoneNumber;
   if (updates.DEMO_COMPANY !== undefined) config.demo.company = updates.DEMO_COMPANY || 'Northstar Internet';
+  if (updates.CALL_LANGUAGE !== undefined) config.tts.language = updates.CALL_LANGUAGE;
 
   return publicSettings();
 }

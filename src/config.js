@@ -42,6 +42,11 @@ export const config = {
     authToken: env.TWILIO_AUTH_TOKEN || '',
     phoneNumber: env.TWILIO_PHONE_NUMBER || '',
   },
+  // Default language a call is spoken and listened in (BCP-47, e.g. en-US, zh-CN).
+  // Voices per language live in src/languages.js. A brief can override it per call.
+  tts: {
+    language: env.CALL_LANGUAGE || env.TTS_LANGUAGE || 'en-US',
+  },
   demo: {
     hotlineNumber: env.DEMO_HOTLINE_NUMBER || env.TWILIO_PHONE_NUMBER || '',
     company: env.DEMO_COMPANY || 'Northstar Internet',

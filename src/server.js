@@ -15,6 +15,7 @@ import { createChat, getChat, listChats, deleteChat, persist } from './chat-stor
 import { runAgentTurn, runCardAction, pushUserMessage } from './workbench.js';
 import { readProfile, removeFact, removeFollowup, setFollowupStatus, addFacts, addFollowups } from './profile.js';
 import { announceCallEnd } from './announce.js';
+import { relayAttrs } from './languages.js';
 
 const app = express();
 app.use((req, res, next) => {
@@ -321,14 +322,22 @@ app.all('/twiml', (req, res) => {
   const wsUrl = baseUrl(req).replace(/^http/, 'ws') + '/ws';
   // No welcomeGreeting on purpose: the assistant listens first (menu, "hello?")
   // and answers what it hears, like a polite caller would.
+  // Language of this call: the brief's language (e.g. zh-CN), else the default setting.
+  const lang = relayAttrs(rec.brief?.language || config.tts.language);
+  const voiceAttrs = [
+    lang.ttsLanguage ? `ttsLanguage="${escapeXml(lang.ttsLanguage)}"` : '',
+    lang.ttsProvider ? `ttsProvider="${escapeXml(lang.ttsProvider)}"` : '',
+    lang.voice ? `voice="${escapeXml(lang.voice)}"` : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <Response>
   <Connect>
     <ConversationRelay
       url="${escapeXml(wsUrl)}"
-      language="en-US"
-      ttsProvider="Amazon"
-      voice="Polly.Matthew"
+      language="${escapeXml(lang.language)}"
+      ${voiceAttrs}
       interruptible="any"
       dtmfDetection="true">
       <Parameter name="callId" value="${escapeXml(callId)}" />
@@ -336,6 +345,7 @@ app.all('/twiml', (req, res) => {
   </Connect>
   <Hangup/>
 </Response>`;
+  console.log(`[call ${callId}] twiml language=${lang.language}${lang.voice ? ` voice=${lang.voice} (${lang.ttsProvider})` : ' (default voice)'}`);
   res.type('text/xml').send(xml);
 });
 

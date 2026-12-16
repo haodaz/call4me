@@ -365,6 +365,8 @@ details.transcript-box .transcript { max-height: none; padding: 14px 0 0; }
 .settings-card .field label { display: block; font-size: 12.5px; color: var(--muted); margin-bottom: 5px; font-weight: 500; }
 .settings-card .field input { width: 100%; padding: 11px 13px; border-radius: 12px; border: 1.5px solid var(--line); background: #fcfcfb; outline: none; }
 .settings-card .field input:focus { border-color: var(--accent); background: #fff; }
+.settings-card .field select { width: 100%; padding: 11px 13px; border-radius: 12px; border: 1.5px solid var(--line); background: #fcfcfb; font: inherit; color: inherit; }
+.lang-tag { background: var(--accent-soft); color: var(--accent); font-weight: 600; padding: 1px 7px; border-radius: 99px; font-size: 12px; }
 .hint { font-size: 12.5px; color: var(--muted); margin-top: 5px; line-height: 1.4; }
 .settings-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 22px; padding-top: 18px; border-top: 1px dashed var(--line); }
 .settings-msg { font-size: 13.5px; }

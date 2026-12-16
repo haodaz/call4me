@@ -128,4 +128,22 @@ Elodie's ask: what else could improve completeness and polish → picked all of 
 
 **Verified:** simulated call → chat shows the call-end note (twice in the test chat only because the debug script ran it once more), card shows *Open call & report →*; segments order `tool, card, text`; About you add form adds a preference; report page back link points at the chat; home status line reads "Phone service connected · Calling from +1 (332) 237-2143 · Brain fireworks · nexus"; Stop button toggles Send ⇄ Stop and aborts; phone screenshots at 390 px show no overflow.
 
-**Next:** retry the real call to Elodie's phone (through the chat workbench), then the demo video.
+
+
+---
+
+## 2026-12-16 (Wed), night — real call #1: voice bug found & fixed, call languages added
+
+Elodie confirmed the test number; started a fresh cloudflared quick tunnel (the old one had died; hostname took ~4 min to route), pointed `PUBLIC_BASE_URL` at it, drafted the test-call brief in the chat, and dialled.
+
+- **First dial: connected then dropped in 4 s, no voice.** Server log: Twilio `error 64112 — TTS provider rejected the request due to invalid parameters: Illegal language Optional[en-us] and voice Optional[Polly.Matthew]`. Cause: our `/twiml` passed `voice="Polly.Matthew"`; ConversationRelay's Amazon voices use the `<Name>-Neural` form, and Twilio's docs list e.g. `Joanna-Neural`; the default (no `voice`) is an ElevenLabs voice. The simulated call never touches Twilio TTS, which is why it always passed.
+- **Fix + language choice** (after checking Rehearsal Line's working worktree app, which leaves the voice out for English and uses Google `cmn-CN-Chirp3-HD-Aoede` + `ttsLanguage="cmn-CN"` for Chinese):
+  - `src/languages.js` — 8 call languages (en-US, en-GB, zh-CN, es-ES, ja-JP, fr-FR, ko-KR, de-DE) with per-language voice attributes; `relayAttrs()`.
+  - `/twiml` builds ConversationRelay attributes from `rec.brief.language || config.tts.language` and logs them; demo hotline ConversationRelay no longer sets an Amazon voice.
+  - `draft_brief` takes `language` (BCP-47); `draftBrief()` writes the opening in that language and stores `language` + `languageName` on the brief; caller prompt states the call's language; brief card shows a language tag when not en-US.
+  - Settings: "Default call language" select (+ `CALL_LANGUAGE`, settings API, `update_settings` tool).
+- **Second dial: worked.** 58 s, 11 transcript lines: "Hello?" → "Hi there! I'm an AI assistant calling on behalf of Elodie… can you hear me clearly?" → "Yes. I can hear you clearly." → asked for name/department → Diana, North Star → offered a repair slot tomorrow 4 PM → read back the confirmation and ended. Report `done` ("Line test passed…"), chat note posted, follow-up added, flags empty.
+
+**Not yet tested on a real call:** a non-English call (e.g. `zh-CN` with the Google voice).
+
+**Next:** real call to the demo hotline number (menu + hold + rep), try a Chinese call, then the demo video.

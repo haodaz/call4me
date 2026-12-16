@@ -7,7 +7,7 @@
   <title>Call 4 Me — the calls you'd rather not make, made for you</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%234f46e5'/%3E%3Cpath d='M25 21.6v2.4a1.6 1.6 0 0 1-1.8 1.6 16 16 0 0 1-7-2.5 15.6 15.6 0 0 1-4.8-4.8 16 16 0 0 1-2.5-7A1.6 1.6 0 0 1 10.5 9h2.4a1.6 1.6 0 0 1 1.6 1.4c.1.8.3 1.5.6 2.2a1.6 1.6 0 0 1-.4 1.7l-1 1a12.8 12.8 0 0 0 4.8 4.8l1-1a1.6 1.6 0 0 1 1.7-.4c.7.3 1.4.5 2.2.6a1.6 1.6 0 0 1 1.4 1.6z' fill='none' stroke='white' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%234f46e5'/%3E%3Cpath d='M25 21.6v2.4a1.6 1.6 0 0 1-1.8 1.6 16 16 0 0 1-7-2.5 15.6 15.6 0 0 1-4.8-4.8 16 16 0 0 1-2.5-7A1.6 1.6 0 0 1 10.5 9h2.4a1.6 1.6 0 0 1 1.6 1.4c.1.8.3 1.5.6 2.2a1.6 1.6 0 0 1-.4 1.7l-1 1a12.8 12.8 0 0 0 4.8 4.8l1-1a1.6 1.6 0 0 1 1.7-.4c.7.3 1.4.5 2.2.6a1.6 1.6 0 0 1 1.4 1.6z' fill='none' stroke='white' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="styles.css?v=5" />
+  <link rel="stylesheet" href="styles.css?v=6" />
 </head>
 <body>
   <!-- Mobile top bar (narrow screens) ------------------------------------- -->
@@ -206,6 +206,13 @@
             <div class="hint">When a person answers, the assistant says: “I'm an AI assistant calling on behalf of …”.</div>
           </div>
 
+          <h3>Calls</h3>
+          <div class="field">
+            <label for="s-lang">Default call language</label>
+            <select id="s-lang"></select>
+            <div class="hint">What the assistant speaks and listens in on calls. For one call in another language, just say so in chat — “call them in Chinese”.</div>
+          </div>
+
           <h3>Phone service — Twilio</h3>
           <div class="two">
             <div class="field">
@@ -317,6 +324,6 @@
     </main>
   </div>
 
-  <script src="app.js?v=5" type="module"></script>
+  <script src="app.js?v=6" type="module"></script>
 </body>
 </html>

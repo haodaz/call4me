@@ -833,7 +833,7 @@ function briefCardHtml(card) {
       <div class="brief-avatar">AI</div>
       <div class="bcard-who">
         <div class="brief-callee">${esc(b.callee || 'Call')}</div>
-        <div class="brief-num">${b.to ? esc(prettyPhone(b.to)) : '<span class="warn">no number yet — edit to add one</span>'}</div>
+        <div class="brief-num">${b.to ? esc(prettyPhone(b.to)) : '<span class="warn">no number yet — edit to add one</span>'}${b.language && b.language !== 'en-US' ? ` · <span class="lang-tag">${esc(b.languageName || b.language)}</span>` : ''}</div>
       </div>
       <span class="bcard-state ${esc(st)}">${esc(badge)}</span>
     </div>
@@ -1247,6 +1247,11 @@ async function loadSettings() {
     $('s-public').value = s.publicBaseUrl || '';
     $('s-hotline').value = s.demo.hotlineNumber || '';
     $('s-company').value = s.demo.company || '';
+    const langSel = $('s-lang');
+    if (langSel) {
+      langSel.innerHTML = (s.languages || []).map((l) => `<option value="${esc(l.code)}">${esc(l.name)}</option>`).join('');
+      langSel.value = s.callLanguage || 'en-US';
+    }
   } catch (e) {
     msg.textContent = '';
     msg.textContent = "Couldn't load settings: " + e.message;
@@ -1267,6 +1272,7 @@ $('settings-form').addEventListener('submit', async (e) => {
     publicBaseUrl: $('s-public').value.trim(),
     demoHotlineNumber: $('s-hotline').value.trim(),
     demoCompany: $('s-company').value.trim(),
+    callLanguage: $('s-lang') ? $('s-lang').value : undefined,
   };
   try {
     const res = await fetch('/api/settings', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });

@@ -1,5 +1,6 @@
 import { completeJson } from './llm.js';
 import { config, logUsage } from './config.js';
+import { findLanguage, languageName } from './languages.js';
 
 /**
  * Turn a plain-language request ("my internet is out, I want a credit and a
@@ -32,12 +33,14 @@ Rules:
 - mustAsk always includes getting a reference number or ticket number if the call is about a service request, and the name of the person/department you spoke to if no reference exists.
 - Keep every string short and phone-friendly. No markdown.`;
 
-export async function draftBrief({ request, to, name }) {
+export async function draftBrief({ request, to, name, language }) {
   const who = name || config.userName;
+  const lang = findLanguage(language) || findLanguage(config.tts.language) || findLanguage('en-US');
   const userMsg = [
     `The user (${who}) says:`,
     request.trim(),
     to ? `\nThe phone number they want called: ${to}` : '',
+    `\nThis call will be spoken in ${lang.name} (${lang.code}). Write "opening" and the notes in ${lang.name}, in the words a native speaker would use.`,
   ].join('\n');
 
   const res = await completeJson({
@@ -48,11 +51,11 @@ export async function draftBrief({ request, to, name }) {
   });
   logUsage({ stage: 'brief', provider: res.provider, ...res.usage, ...res.timing });
 
-  const b = normalizeBrief(res.data, { to, name: who });
+  const b = normalizeBrief(res.data, { to, name: who, language: lang.code });
   return b;
 }
 
-export function normalizeBrief(raw, { to, name } = {}) {
+export function normalizeBrief(raw, { to, name, language } = {}) {
   const str = (v) => (typeof v === 'string' ? v.trim() : '');
   const arr = (v) => (Array.isArray(v) ? v : []);
   const approved = arr(raw.approvedInfo)
@@ -71,6 +74,8 @@ export function normalizeBrief(raw, { to, name } = {}) {
     opening: str(raw.opening),
     notes: str(raw.notes),
     userName: name || config.userName,
+    language: findLanguage(language || str(raw.language) || config.tts.language)?.code || 'en-US',
+    languageName: languageName(language || str(raw.language) || config.tts.language),
   };
 }
 
