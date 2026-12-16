@@ -13,6 +13,7 @@ import { createCall, getCall, listCalls, updateCall, addTimeline, subscribe } fr
 import { publicSettings, saveSettings, testTwilio } from './settings.js';
 import { createChat, getChat, listChats, deleteChat, persist } from './chat-store.js';
 import { runAgentTurn, runCardAction, pushUserMessage } from './workbench.js';
+import { readProfile, removeFact, removeFollowup, setFollowupStatus } from './profile.js';
 
 const app = express();
 app.use((req, res, next) => {
@@ -62,6 +63,27 @@ app.post('/api/settings', (req, res) => {
 
 app.post('/api/settings/test-twilio', async (_req, res) => {
   res.json(await testTwilio());
+});
+
+// What the assistant remembers about the person ("About you" page).
+app.get('/api/profile', (_req, res) => {
+  const profile = readProfile();
+  res.json({ profile, openFollowups: profile.followups.filter((f) => f.status === 'open') });
+});
+
+app.delete('/api/profile/facts/:id', (req, res) => {
+  removeFact(req.params.id);
+  res.json({ profile: readProfile() });
+});
+
+app.delete('/api/profile/followups/:id', (req, res) => {
+  removeFollowup(req.params.id);
+  res.json({ profile: readProfile() });
+});
+
+app.post('/api/profile/followups/:id/status', (req, res) => {
+  setFollowupStatus([req.params.id], req.body?.status === 'dismissed' ? 'dismissed' : 'done');
+  res.json({ profile: readProfile() });
 });
 
 // ------------------------------------------------ workbench conversations ----

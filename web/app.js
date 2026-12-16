@@ -166,7 +166,7 @@ document.addEventListener('click', async (e) => {
 
 // ----------------------------------------------------------------- router --
 
-const VIEWS = ['home', 'chat', 'report', 'history', 'settings', 'about'];
+const VIEWS = ['home', 'chat', 'report', 'history', 'settings', 'profile', 'about'];
 
 function showMain(route) {
   state.route = route;
@@ -204,6 +204,9 @@ function router() {
   } else if (route === 'settings') {
     showMain('settings');
     loadSettings();
+  } else if (route === 'profile') {
+    showMain('profile');
+    loadProfile();
   } else if (route === 'about') {
     showMain('about');
   } else {
@@ -278,7 +281,116 @@ async function loadHome() {
     const callBox = $('home-recent');
     callBox.innerHTML = calls?.length ? calls.slice(0, 3).map(callItem).join('') : `<div class="desk-empty">No calls yet.</div>`;
   } catch {}
+  loadHomeFollowups();
 }
+
+async function loadHomeFollowups() {
+  const strip = $('home-followups');
+  try {
+    const { openFollowups } = await (await fetch('/api/profile')).json();
+    if (!openFollowups?.length) {
+      strip.classList.add('hidden');
+      strip.innerHTML = '';
+      return;
+    }
+    strip.innerHTML = `<div class="followups-head">
+        <div><b>Things to take care of</b><span>${openFollowups.length} follow-up${openFollowups.length === 1 ? '' : 's'} from your calls</span></div>
+        <button class="ghost sm" id="home-ask-today">Ask AI what to do →</button>
+      </div>
+      <div class="followups-list">${openFollowups.map((f) => `<div class="followup-pill">${esc(f.text)}</div>`).join('')}</div>`;
+    strip.classList.remove('hidden');
+    $('home-ask-today').addEventListener('click', () =>
+      startChatWith('What should I take care of today? Look at what you know about me and my follow-ups, and suggest the calls worth making.')
+    );
+  } catch {
+    strip.classList.add('hidden');
+  }
+}
+
+// --------------------------------------------------------- about you ------
+
+const KIND_LABEL = { person: 'You', preference: 'Preference', account: 'Account', situation: 'Situation', rule: 'Rule' };
+const KIND_ORDER = ['person', 'account', 'rule', 'preference', 'situation'];
+
+async function loadProfile() {
+  const box = $('profile-body');
+  box.innerHTML = `<div class="history-empty">Loading…</div>`;
+  let data;
+  try {
+    data = await (await fetch('/api/profile')).json();
+  } catch (e) {
+    box.innerHTML = `<div class="history-empty"><b>Couldn't load</b>${esc(e.message)}</div>`;
+    return;
+  }
+  const { profile } = data;
+  const open = (profile.followups || []).filter((f) => f.status === 'open');
+  const closed = (profile.followups || []).filter((f) => f.status !== 'open').slice(-5).reverse();
+  const facts = [...(profile.facts || [])].sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind));
+
+  const todoHtml = open.length
+    ? open
+        .map(
+          (f) => `<div class="todo-row">
+            <span class="todo-text">${esc(f.text)}</span>
+            <span class="todo-btns">
+              <button class="ghost sm" data-todo-done="${esc(f.id)}">Done</button>
+              <button class="ghost sm subtle" data-todo-remove="${esc(f.id)}">Remove</button>
+            </span>
+          </div>`
+        )
+        .join('')
+    : `<div class="desk-empty">Nothing pending. Ask the AI what it suggests, or just tell it what's going on in your week.</div>`;
+
+  const closedHtml = closed.length
+    ? `<details class="profile-closed"><summary>Recently closed (${closed.length})</summary>${closed
+        .map((f) => `<div class="todo-row closed"><span class="todo-text">${esc(f.text)}</span><span class="kind-chip">${f.status === 'done' ? 'done' : 'dismissed'}</span></div>`)
+        .join('')}</details>`
+    : '';
+
+  const factsHtml = facts.length
+    ? facts
+        .map(
+          (f) => `<div class="fact-row">
+            <span class="kind-chip k-${esc(f.kind)}">${esc(KIND_LABEL[f.kind] || f.kind)}</span>
+            <span class="fact-text">${esc(f.text)}</span>
+            <button class="row-x" data-fact-remove="${esc(f.id)}" title="Forget this" aria-label="Forget this">×</button>
+          </div>`
+        )
+        .join('')
+    : `<div class="desk-empty">Nothing yet. As you chat and make calls, the things worth remembering will show up here.</div>`;
+
+  box.innerHTML = `
+    <div class="profile-card">
+      <h3>Things to take care of</h3>
+      ${todoHtml}
+      ${closedHtml}
+    </div>
+    <div class="profile-card">
+      <h3>What I know about you</h3>
+      ${factsHtml}
+      <div class="profile-note">Kept on this computer only (logs/profile.json). The assistant uses this so you don't repeat yourself, and to suggest calls worth making.</div>
+    </div>`;
+}
+
+$('btn-ask-today').addEventListener('click', () =>
+  startChatWith('What should I take care of today? Look at what you know about me and my follow-ups, and suggest the calls worth making.')
+);
+
+document.addEventListener('click', async (e) => {
+  const fact = e.target.closest('[data-fact-remove]');
+  const done = e.target.closest('[data-todo-done]');
+  const remove = e.target.closest('[data-todo-remove]');
+  if (fact) {
+    await fetch(`/api/profile/facts/${fact.dataset.factRemove}`, { method: 'DELETE' });
+    loadProfile();
+  } else if (done) {
+    await fetch(`/api/profile/followups/${done.dataset.todoDone}/status`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ status: 'done' }) });
+    loadProfile();
+  } else if (remove) {
+    await fetch(`/api/profile/followups/${remove.dataset.todoRemove}`, { method: 'DELETE' });
+    loadProfile();
+  }
+});
 
 // ------------------------------------------------------------------- chat --
 
@@ -341,12 +453,36 @@ function toolPillHtml(t) {
   </div>`;
 }
 
+function cardHtml(c) {
+  if (c.kind === 'brief') return briefCardHtml(c);
+  if (c.kind === 'suggestions') return suggestionCardHtml(c);
+  return '';
+}
+
+function suggestionCardHtml(card) {
+  const items = (card.items || [])
+    .map(
+      (s) => `<div class="scard-item">
+        <div class="scard-main"><b>${esc(s.title)}</b><span>${esc(s.reason || '')}</span></div>
+        <button class="ghost sm" data-suggest-plan="${esc(s.request || '')}">Plan this call →</button>
+      </div>`
+    )
+    .join('');
+  return `<div class="scard" data-card="suggestions">
+    <div class="scard-head">
+      <span class="scard-ico">✦</span>
+      <div><b>Calls worth making</b><span>Based on what you've told me and your follow-ups — pick one and I'll draft the plan.</span></div>
+    </div>
+    <div class="scard-items">${items}</div>
+  </div>`;
+}
+
 function messageEl(m) {
   if (m.role === 'user') {
     return `<div class="msg user"><div class="bubble">${esc(m.text)}</div></div>`;
   }
   const tools = (m.toolCalls || []).map(toolPillHtml).join('');
-  const cards = (m.cards || []).map((c) => (c.kind === 'brief' ? briefCardHtml(c) : '')).join('');
+  const cards = (m.cards || []).map(cardHtml).join('');
   const text = m.text ? `<div class="ai-text">${md(m.text)}</div>` : '';
   if (!text && !tools && !cards) return '';
   return `<div class="msg assistant">
@@ -479,8 +615,8 @@ function makeHandlers(live) {
       scrollBottom();
     },
     card: (d) => {
-      if (d.card?.kind === 'brief') {
-        live.cardsEl.insertAdjacentHTML('beforeend', briefCardHtml(d.card));
+      if (d.card?.kind === 'brief' || d.card?.kind === 'suggestions') {
+        live.cardsEl.insertAdjacentHTML('beforeend', cardHtml(d.card));
         scrollBottom(true);
       }
     },
@@ -606,6 +742,11 @@ function briefCardHtml(card) {
 }
 
 document.addEventListener('click', (e) => {
+  const sug = e.target.closest('[data-suggest-plan]');
+  if (sug) {
+    if (!state.streaming) sendMessage(`Yes, plan this call: ${sug.dataset.suggestPlan}`);
+    return;
+  }
   const btn = e.target.closest('[data-card-action]');
   if (!btn) return;
   const action = btn.dataset.cardAction;

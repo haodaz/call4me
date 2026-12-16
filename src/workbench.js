@@ -6,6 +6,7 @@ import { runSimulation } from './simulate.js';
 import { createCall as twilioCreateCall, hangupCall } from './twilio.js';
 import { createCall, getCall, listCalls, updateCall, addTimeline } from './store.js';
 import { persist, newMessageId } from './chat-store.js';
+import { readProfile, profileForPrompt, addFacts, addFollowups, setFollowupStatus } from './profile.js';
 
 /**
  * The workbench agent: a conversation with tools.
@@ -33,7 +34,14 @@ Ground rules (the call assistant follows the brief; you follow the same rules):
 - Never reveal or repeat API keys, auth tokens, or full Account SIDs — only the masked form tools return.
 - If something is missing for a plan (e.g. no phone number), say what is missing in one short sentence.
 
-What you can tell the person about the product: Call 4 Me plans the call, shows the plan for confirmation, dials, waits on hold, presses menu keys, talks, and writes a short report (outcome, reference numbers, next steps, anything that needs them). The simulated hotline ("Northstar Internet" customer care) is for free rehearsals. Call history has every call and its report.
+Remembering and suggesting — this is the heart of the workbench:
+- You are not a one-off assistant: you get to know this person over time. When they tell you something about themselves, their preferences, the companies and account numbers they deal with, their rules ("never share my date of birth"), or their situation ("my internet has been down since Monday"), keep it quietly with the remember tool (facts). Don't announce every note; just use what you know.
+- When they say something is handled, finished or no longer needed, close the matching follow-up with remember (doneFollowupIds or dismissFollowupIds).
+- Listen for everyday problems that a phone call could fix: a service that's broken, a bill that's wrong, a subscription to cancel, a move, an appointment, a refund they're owed, a follow-up that's due. Offer proactively — call suggest_calls with 1 to 3 concrete suggestions (title, reason, and a complete request text that could become a call brief). Then add one short line inviting them to pick one. Never draft a brief until they pick.
+- When they ask "what should I take care of?", "what do I need to do?" or similar, look at the profile and open follow-ups in your context and propose calls with suggest_calls.
+- If they tell you their name, also call update_settings so the caller says it.
+
+What you can tell the person about the product: Call 4 Me plans the call, shows the plan for confirmation, dials, waits on hold, presses menu keys, talks, and writes a short report (outcome, reference numbers, next steps, anything that needs them). It remembers what matters to you across calls and suggests the next calls worth making. The simulated hotline ("Northstar Internet" customer care) is for free rehearsals. Call history has every call and its report.
 
 Keep replies short — 1 to 3 sentences unless the person asks for detail. No markdown headings; a short bullet list is fine when listing things. On a phone the side panel opens from a bar above the message box — don't tell phone users to look "on the right"; say the live panel or report is ready to open.`;
 
@@ -121,6 +129,65 @@ export const TOOLS = [
       name: 'end_call',
       description: 'Hang up a call that is in progress.',
       parameters: { type: 'object', properties: { callId: { type: 'string', description: 'Defaults to the most recent active call' } } },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'get_profile',
+      description: 'See everything remembered about the person: facts (person, preference, account, situation, rule) and follow-ups with their ids and status. Your context already includes the facts and open follow-ups; use this when you need the full list or ids.',
+      parameters: { type: 'object', properties: {} },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'remember',
+      description: 'Save things worth remembering about the person, and close follow-ups that are handled. Facts are short timeless statements ("Northstar Internet account number is 4471-2290", "Prefers to be called back after 5 PM", "Never share date of birth"). Follow-ups are concrete next actions, with any date/time given ("Call Northstar after Thursday to confirm the technician came"). Never store passwords, full card numbers or government IDs.',
+      parameters: {
+        type: 'object',
+        properties: {
+          facts: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                kind: { type: 'string', enum: ['person', 'preference', 'account', 'situation', 'rule'] },
+                text: { type: 'string' },
+              },
+              required: ['kind', 'text'],
+            },
+          },
+          followups: { type: 'array', items: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] } },
+          doneFollowupIds: { type: 'array', items: { type: 'string' }, description: 'Follow-up ids that are now done' },
+          dismissFollowupIds: { type: 'array', items: { type: 'string' }, description: 'Follow-up ids that are no longer relevant' },
+        },
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'suggest_calls',
+      description: 'Show the person a card with 1 to 3 outbound calls you suggest making for them, grounded in their profile, follow-ups and what they just told you. Each suggestion has a title, a one-line reason, and a complete request text (who to call, number if known, what to get, what may and may not be shared) that can become a call brief when they pick it. Nothing is dialed; the card just lets them pick.',
+      parameters: {
+        type: 'object',
+        properties: {
+          suggestions: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                title: { type: 'string', description: 'Short title, e.g. "Confirm Thursday’s technician visit"' },
+                reason: { type: 'string', description: 'One line: why this call is worth making now' },
+                request: { type: 'string', description: 'Complete request text for drafting the call brief' },
+              },
+              required: ['title', 'reason', 'request'],
+            },
+          },
+        },
+        required: ['suggestions'],
+      },
     },
   },
 ];
@@ -272,9 +339,60 @@ async function runTool(name, input, ctx) {
       await ctx.finishCall(rec.id, 'You ended the call.');
       return { result: { ok: true, callId: rec.id }, label: 'Ended the call', summary: rec.brief?.callee || 'Call ended' };
     }
+    case 'get_profile': {
+      const p = readProfile();
+      const open = p.followups.filter((f) => f.status === 'open');
+      return {
+        result: { facts: p.facts, followups: p.followups },
+        label: 'Checked what I remember',
+        summary: `${p.facts.length} fact${p.facts.length === 1 ? '' : 's'} · ${open.length} open follow-up${open.length === 1 ? '' : 's'}`,
+      };
+    }
+    case 'remember': {
+      const facts = addFacts(input.facts || [], 'chat');
+      const followups = addFollowups(input.followups || [], 'chat');
+      const done = setFollowupStatus(input.doneFollowupIds || [], 'done');
+      const dismissed = setFollowupStatus(input.dismissFollowupIds || [], 'dismissed');
+      const parts = [];
+      if (facts.length) parts.push(`+${facts.length} fact${facts.length === 1 ? '' : 's'}`);
+      if (followups.length) parts.push(`+${followups.length} follow-up${followups.length === 1 ? '' : 's'}`);
+      if (done.length) parts.push(`${done.length} done`);
+      if (dismissed.length) parts.push(`${dismissed.length} closed`);
+      emit('profile', { changed: parts });
+      return {
+        result: { saved: true, factsAdded: facts, followupsAdded: followups, followupsDone: done, followupsDismissed: dismissed },
+        label: 'Updated what I remember',
+        summary: parts.length ? parts.join(' · ') : 'Nothing new',
+      };
+    }
+    case 'suggest_calls': {
+      const items = (input.suggestions || [])
+        .filter((s) => s && s.title && s.request)
+        .slice(0, 4)
+        .map((s) => ({ title: String(s.title).slice(0, 120), reason: String(s.reason || '').slice(0, 200), request: String(s.request).slice(0, 1200) }));
+      if (!items.length) throw new Error('suggest_calls needs at least one suggestion with title and request.');
+      const card = { kind: 'suggestions', items, state: 'open' };
+      return {
+        result: { shown: items.map((s) => s.title), note: 'A suggestion card is now shown to the person. Nothing is dialed and no brief exists yet; wait for them to pick one.' },
+        label: 'Suggested calls',
+        summary: items.length === 1 ? items[0].title : `${items.length} calls worth making`,
+        card,
+      };
+    }
     default:
       throw new Error(`Unknown tool "${name}"`);
   }
+}
+
+/** What the agent knows before the first word: the person's profile + recent calls. */
+function agentContext() {
+  const recent = listCalls()
+    .slice(0, 5)
+    .map((c) => `- ${String(c.createdAt).slice(0, 10)} · ${c.callee || 'Call'} ${c.to ? prettyPhone(c.to) : ''} → ${c.outcome || c.status}: ${c.headline || c.purpose || ''}`);
+  return `${profileForPrompt()}
+
+Recent calls (newest first) — reuse the numbers and names here when you draft briefs or suggestions:
+${recent.length ? recent.join('\n') : '- (none yet)'}`;
 }
 
 /**
@@ -291,7 +409,7 @@ export async function runAgentTurn(chat, ctx) {
     for (let attempt = 1; ; attempt++) {
       try {
         res = await chatWithTools({
-          system: SYSTEM_PROMPT,
+          system: `${SYSTEM_PROMPT}\n\n${agentContext()}`,
           messages: chat.history,
           tools: TOOLS,
           onText: (t) => {

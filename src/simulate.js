@@ -3,6 +3,7 @@ import { CallerSession } from './agent.js';
 import { streamChat } from './llm.js';
 import { repSystemPrompt } from './demo.js';
 import { buildReport } from './report.js';
+import { learnFromCall } from './profile.js';
 import { config, logUsage } from './config.js';
 
 /**
@@ -131,6 +132,8 @@ export async function makeReport(callId) {
       meta: { id: rec.id, durationSec: rec.durationSec },
     });
     updateCall(callId, { report, reportStatus: 'ready' });
+    // Remember what this call taught us (facts about the person + follow-ups). Background, never blocks.
+    learnFromCall(getCall(callId)).catch(() => {});
     return report;
   } catch (err) {
     console.warn(`[report ${callId}] failed:`, err.message);

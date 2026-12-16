@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#f6f5f2" />
   <title>Call 4 Me — the calls you'd rather not make, made for you</title>
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=4" />
 </head>
 <body>
   <!-- Mobile top bar (narrow screens) ------------------------------------- -->
@@ -52,6 +52,10 @@
         <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
         <span class="label">Settings</span>
       </a>
+      <a class="rail-item" href="#/profile" data-route="profile">
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+        <span class="label">About you</span>
+      </a>
       <a class="rail-item" href="#/about" data-route="about">
         <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></svg>
         <span class="label">How it works</span>
@@ -93,12 +97,18 @@
               <b>Is my phone service connected?</b>
               <span>Check Twilio, the calling number and the tunnel</span>
             </button>
+            <button class="prompt" data-prompt="What should I take care of today? Look at what you know about me and my follow-ups, and suggest the calls worth making.">
+              <b>What should I take care of today?</b>
+              <span>Let it look at your follow-ups and suggest the next calls</span>
+            </button>
             <button class="prompt" data-prompt="Change the name the assistant calls for to Elodie.">
               <b>Change my name</b>
               <span>Tell it who the assistant says it is calling for</span>
             </button>
           </div>
         </div>
+
+        <div class="followups-strip hidden" id="home-followups"></div>
 
         <div class="desk">
           <div class="desk-col">
@@ -237,6 +247,19 @@
         </form>
       </section>
 
+      <!-- About you (what the assistant remembers) -------------------------- -->
+      <section id="view-profile" class="view hidden">
+        <div class="page-head">
+          <div class="eyebrow">About you</div>
+          <h1>What Call 4 Me remembers about you</h1>
+          <p class="lede-sm">So you don't have to repeat yourself, and so it can suggest the next calls worth making. It is kept on this computer only, and you can remove anything here.</p>
+        </div>
+        <div class="profile-actions">
+          <button id="btn-ask-today" class="primary">What should I take care of today? →</button>
+        </div>
+        <div id="profile-body"></div>
+      </section>
+
       <!-- How it works ------------------------------------------------------ -->
       <section id="view-about" class="view hidden">
         <div class="page-head">
@@ -267,6 +290,11 @@
           </div>
         </div>
 
+        <div class="about-card built" style="margin-bottom:14px">
+          <h3>It gets to know you — and takes things off your plate</h3>
+          <p class="about-p">Most phone calls are not hard, they are just a weight: the call you keep putting off. Call 4 Me listens for the everyday situations that a call could fix — a service that's down, a bill that's wrong, a subscription to cancel, an appointment to confirm — remembers what matters (your accounts, your preferences, what you never want shared), and proposes the calls worth making before you have to think of them. You say yes; it does the talking, the waiting and the following up.</p>
+        </div>
+
         <div class="about-card built">
           <h3>What it's built with</h3>
           <div class="built-grid">
@@ -283,6 +311,6 @@
     </main>
   </div>
 
-  <script src="app.js" type="module"></script>
+  <script src="app.js?v=4" type="module"></script>
 </body>
 </html>

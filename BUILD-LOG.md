@@ -84,3 +84,25 @@ Elodie's steer: people shouldn't have to fill in tables to configure Twilio or r
 - Phone: prompt card → card → simulated call → entry bar ("Call in progress — open panel") → bottom sheet live call → bottom sheet report; `scrollWidth` = 390 (no sideways overflow).
 
 **Next:** retry the real call to Elodie's phone (through the chat workbench), then the demo video.
+
+---
+
+## 2026-12-16 (Wed), evening — memory and initiative: the assistant gets to know the person
+
+Elodie's steer: the AI should not only understand one request — it should build a picture of the person and their habits over time, listen to their everyday situations, propose which outbound calls to make, and carry the communication so the person is freed from that load. (Recorded as product value in `README.md` → "Why it matters" and in the How it works page.)
+
+| # | Work | Through Nexus? | Notes |
+|---|------|----------------|-------|
+| 1 | `src/profile.js` — persistent memory in `logs/profile.json`: facts (`person` / `preference` / `account` / `situation` / `rule`) and follow-ups (`open` / `done` / `dismissed`); dedupe; `profileForPrompt()`; `learnFromCall()` (model extracts facts + follow-ups from a finished call's brief and report) | yes | no secrets stored |
+| 2 | Workbench agent: 3 new tools — `get_profile`, `remember` (add facts / follow-ups, close follow-ups), `suggest_calls` (shows a "Calls worth making" card). System prompt extended: remember quietly, confirm instead of re-asking, listen for problems a call could fix, propose 1–3 suggestions, never draft a brief until the person picks. Context each turn = profile + open follow-ups + last 5 calls (numbers/names) | yes | |
+| 3 | Hooks: `makeReport()` calls `learnFromCall()` in the background (real and simulated calls) | yes | |
+| 4 | API: `GET /api/profile`, `DELETE /api/profile/facts/:id`, `DELETE /api/profile/followups/:id`, `POST /api/profile/followups/:id/status` | | |
+| 5 | Web: **About you** page (follow-ups with Done / Remove, facts grouped with remove ×, "What should I take care of today?" button); home shows a "Things to take care of" strip and a "What should I take care of today?" prompt card; suggestion card in chat with "Plan this call →" per item | | |
+
+**Verified:**
+- "Hi, I am Elodie. My internet with Northstar has been down since Monday again. My account is 4471-2290. Never share my date of birth. Also I keep meaning to cancel my gym membership." → `remember` (+5 facts), `update_settings` (name), `suggest_calls` (2 suggestions) → card in chat → "Plan this call →" produced a brief card.
+- New chat "What should I take care of today?" → read the profile without asking anything, suggested 2 calls including Northstar at +1 (332) 237-2143 with account 4471-2290 (context now includes recent calls).
+- Simulated call to completion → `learnFromCall`: +2 facts, +2 follow-ups ("Be available at home Thursday 1–5 PM…", "Check the next Northstar Internet bill for the $12 outage credit").
+- About you page lists 7 facts + 2 follow-ups; home strip shows both follow-ups.
+
+**Next:** retry the real call to Elodie's phone (through the chat workbench), then the demo video.

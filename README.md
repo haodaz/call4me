@@ -12,10 +12,22 @@ Built for the **Fireworks Ultra-fast Buildathon** (Dec 14–20, 2026), Indie tra
 
 Open the page and you land on a chat, not a form. Tell the assistant in your own words what you need — "my internet is down, call Northstar and get me a credit, don't share my date of birth", "is Twilio connected?", "what calls did I make?" — and it picks the tools itself: reading and changing settings, looking up call history and reports, drafting the call plan, dialing, ending a call. Phones get the same workbench: the side panel becomes a bottom sheet and the rail a menu.
 
-- **Tools** (`src/workbench.js`): `get_settings`, `update_settings`, `test_twilio`, `list_calls`, `get_call`, `draft_brief`, `place_call`, `end_call`.
+- **Tools** (`src/workbench.js`): `get_settings`, `update_settings`, `test_twilio`, `list_calls`, `get_call`, `draft_brief`, `place_call`, `end_call`, `get_profile`, `remember`, `suggest_calls`.
+- **Memory** (`src/profile.js`, `logs/profile.json`): facts about you and open follow-ups; injected into the agent's context each turn; learned in chat via `remember` and after every call automatically; shown and editable on the **About you** page.
 - **Confirmation card**: `draft_brief` shows the plan as a card in the chat; the call only starts when you press *Looks right — call now* (or *Try a simulated call*). Editing and *Not now* happen on the same card.
 - **App panel**: while a call runs, a live panel opens beside the chat (status, timer, transcript, keypad presses, End call); when the call ends it turns into the report.
 - Full-screen pages stay available: Call history, Settings, How it works.
+
+## Why it matters — product value
+
+Phone calls are a quiet tax on ordinary life: the hold music, the menus, the awkward ask, and the call you keep putting off because you dread making it. Call 4 Me starts as a caller and becomes a memory.
+
+- **It remembers you.** Across chats and calls it builds a picture of who you are: the companies and account numbers you deal with, your rules ("never share my date of birth"), your preferences, and the situations you mention ("my internet has been down since Monday"). You never repeat yourself; the assistant confirms instead of asking.
+- **It listens for the calls you need before you ask.** Everyday problems a phone call could fix — a broken service, a wrong bill, a subscription to cancel, an appointment to confirm, a follow-up that's due — turn into concrete suggestions: "Calls worth making". Pick one and it drafts the plan, you confirm, it makes the call.
+- **It follows up.** After every call the report's next steps become follow-ups ("be home Thursday 1–5 PM", "check the next bill for the $12 credit"). They show up on the home page and in *About you*, and the assistant proposes the calls that close them.
+- **It carries the communication.** The assistant does the dialing, waiting, menu-pressing, asking and repeating-back; you keep only the decisions. That gives back time, attention and nerve — the resources communication stress quietly eats.
+
+You stay in control: everything remembered lives on your computer, and *About you* shows every fact and follow-up with a remove button.
 
 ## What it does
 
