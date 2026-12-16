@@ -46,3 +46,19 @@ What this file is for: the buildathon asks for a working demo and a walkthrough 
 - **Finding — cloudflared quick tunnels:** re-provisioning is rate-limited (HTTP 429) and a fresh hostname takes minutes to route (error 1033 / 530 at first). Keep one tunnel alive for the whole demo session.
 
 **Next:** retry the real call to Elodie's phone through the fixed server, then the demo video.
+
+---
+
+## 2026-12-16 (Wed) — Day 2: a page a stranger can understand
+
+The web page used to open straight into "what call do you need made?" and settings lived only in files. Reworked it to explain the product first, then configure, then use.
+
+| # | Work | Through Nexus? | Notes |
+|---|------|----------------|-------|
+| 1 | `web/index.html` + `styles.css` + `app.js` rewritten around a left icon rail (collapsible): **Home** (plain-language explainer: the problem, three cards, how it works in 3 steps, the safety promise, recent calls) · **Make a call** (the existing compose → brief → live → report flow) · **Call history** (every call grouped by day, opens its report and full transcript) · **Settings** · **How it works** (what happens on a call, what it will never do, what it's built with) | yes | hash routing (`#/`, `#/call/<id>`, `#/history`, `#/settings`, `#/about`) |
+| 2 | `src/settings.js` + `GET/POST /api/settings`, `POST /api/settings/test-twilio` — settings page shows connection status (Twilio, brain, public tunnel) and lets the person edit name, Twilio SID / auth token / number, tunnel URL, demo hotline. Secrets are write-only (shown only as saved/`AC16…e387`), saved to `.env.call4me.local` (chmod 600), applied live without restart | yes | validation + friendly error messages |
+| 3 | `store.js` — history returns up to 100 calls, marks simulated calls, and shows calls left mid-flight from an earlier run as ended | yes | |
+
+**Verified:** settings API round-trip; `test-twilio` → "My First Twilio Account (active)"; bad phone number rejected with a plain message; in Chrome: home, settings, history, about all render; a full simulated call through the new UI (plan → brief → live → report, ticket NS-48213) completes with no console errors.
+
+**Next:** retry the real call to Elodie's phone through the fixed server, then the demo video.

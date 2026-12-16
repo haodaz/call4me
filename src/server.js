@@ -10,6 +10,7 @@ import { streamChat } from './llm.js';
 import { createCall as twilioCreateCall, hangupCall } from './twilio.js';
 import { voiceTwiml, menuTwiml, repTwiml, repSystemPrompt, escapeXml } from './demo.js';
 import { createCall, getCall, listCalls, updateCall, addTimeline, subscribe } from './store.js';
+import { publicSettings, saveSettings, testTwilio } from './settings.js';
 
 const app = express();
 app.use((req, res, next) => {
@@ -45,6 +46,21 @@ app.get('/healthz', (_req, res) =>
     demoHotline: config.demo.hotlineNumber ? prettyPhone(config.demo.hotlineNumber) : null,
   })
 );
+
+// Settings page: read (secrets masked) and save.
+app.get('/api/settings', (_req, res) => res.json(publicSettings()));
+
+app.post('/api/settings', (req, res) => {
+  try {
+    res.json(saveSettings(req.body || {}));
+  } catch (err) {
+    res.status(err.status || 500).json({ error: err.message });
+  }
+});
+
+app.post('/api/settings/test-twilio', async (_req, res) => {
+  res.json(await testTwilio());
+});
 
 // Step 1: plain-language request -> call brief (nothing is dialed yet).
 app.post('/api/brief', async (req, res) => {

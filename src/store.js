@@ -76,7 +76,7 @@ export function listCalls() {
   for (const rec of calls.values()) {
     if (!seen.has(rec.id)) out.push(summary(rec));
   }
-  return out.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)).slice(0, 30);
+  return out.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)).slice(0, 100);
 }
 
 function summary(rec) {
@@ -86,7 +86,9 @@ function summary(rec) {
     to: rec.to,
     callee: rec.brief?.callee,
     purpose: rec.brief?.purpose,
-    status: rec.status,
+    simulate: Boolean(rec.simulate),
+    // A call left "ringing"/"in progress" from a previous run (server stopped mid-call) is shown as ended.
+    status: !['ended', 'failed'].includes(rec.status) && Date.now() - Date.parse(rec.createdAt) > 30 * 60 * 1000 ? 'ended' : rec.status,
     outcome: rec.report?.outcome || null,
     headline: rec.report?.headline || null,
     durationSec: rec.durationSec,
