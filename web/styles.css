@@ -733,7 +733,8 @@ body.landing-mode .mbar, body.landing-mode .rail-overlay { display: none !import
 
 /* Milo avatar */
 .milo { display: inline-block; width: 30px; height: 30px; flex: none; border-radius: 50%; overflow: hidden; vertical-align: middle; }
-.milo svg { display: block; }
+.milo { background: #FFD86B; box-shadow: 0 0 0 2px #16151B; }
+.milo img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .milo.brief-av { width: 42px; height: 42px; }
 .milo.lg { width: 66px; height: 66px; }
 .msg.assistant .milo { margin-top: 2px; }
@@ -768,3 +769,8 @@ body.landing-mode .mbar, body.landing-mode .rail-overlay { display: none !import
   .wb-home .prompt, .quick-card { box-shadow: 2px 2px 0 var(--ink); }
   .landing-cta .primary, .landing-cta .ghost { width: 100%; text-align: center; }
 }
+
+/* Flora — Milo's face */
+.chat-empty .flora-hero { display: block; height: 170px; width: auto; margin: 0 auto 6px; filter: drop-shadow(4px 5px 0 rgba(22,21,27,.12)); animation: flora-bob 3.2s ease-in-out infinite; }
+@keyframes flora-bob { 0%,100% { transform: translateY(0) rotate(-1deg); } 50% { transform: translateY(-6px) rotate(1deg); } }
+@media (max-width: 640px) { .chat-empty .flora-hero { height: 130px; } }

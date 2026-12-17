@@ -8,10 +8,13 @@ const fmtTime = (sec) => {
   sec = Math.max(0, Math.floor(sec || 0));
   return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
 };
+// Phone numbers on screen show only the last 4 digits (safe for screenshots and screen recordings).
 const prettyPhone = (v = '') => {
-  const m = /^\+1(\d{3})(\d{3})(\d{4})$/.exec(v || '');
-  return m ? `+1 (${m[1]}) ${m[2]}-${m[3]}` : v || '';
+  const digits = String(v || '').replace(/\D/g, '');
+  if (digits.length < 7) return v || '';
+  return `${String(v).trim().startsWith('+') ? '+' + digits.slice(0, digits.length - 10 > 0 ? digits.length - 10 : 1) + ' ' : ''}(•••) •••-${digits.slice(-4)}`;
 };
+const maskPhones = (s) => String(s).replace(/\+?\d[\d\s().-]{8,}\d/g, (m) => (m.replace(/\D/g, '').length >= 10 ? prettyPhone(m) : m));
 const clock = (iso) => (iso ? new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' }) : '');
 const when = (iso) => {
   const d = new Date(iso);
@@ -40,9 +43,9 @@ const QUICK = [
   { cls: 'p5', title: 'Change my name', sub: 'Tell it who the assistant says it is calling for', text: 'Change the name the assistant calls for to Elodie.' },
 ];
 
-/** Milo — the Call 4 Me assistant's face. */
+/** Milo — the Call 4 Me assistant. Its face is Flora, a little golden dragon. */
 function miloAvatar(cls = '') {
-  return `<span class="milo ${cls}" role="img" aria-label="Milo, your Call 4 Me assistant"><svg viewBox="0 0 40 40" width="100%" height="100%"><circle cx="20" cy="20" r="20" fill="#16151B"/><circle cx="14" cy="18.5" r="2.6" fill="#C8F169"/><circle cx="26" cy="18.5" r="2.6" fill="#C8F169"/><path d="M13.2 25c1.8 2.6 4.2 3.9 6.8 3.9s5-1.3 6.8-3.9" fill="none" stroke="#C8F169" stroke-width="2.6" stroke-linecap="round"/><path d="M31.5 7.5l1.2 2.6 2.6 1.2-2.6 1.2-1.2 2.6-1.2-2.6-2.6-1.2 2.6-1.2z" fill="#FFD86B"/></svg></span>`;
+  return `<span class="milo ${cls}" role="img" aria-label="Milo, your Call 4 Me assistant"><img src="img/flora-face.png" alt="" /></span>`;
 }
 
 function renderQuickPrompts() {
@@ -66,7 +69,7 @@ let pendingSend = null;
 
 function md(text) {
   const inline = (s) =>
-    esc(s)
+    esc(maskPhones(s))
       .replace(/`([^`]+)`/g, '<code>$1</code>')
       .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
       .replace(/(^|\s)\*([^*\s][^*]*)\*/g, '$1<i>$2</i>');
@@ -621,7 +624,7 @@ function renderMessages() {
   }
   if (!chat.messages.length) {
     box.innerHTML = `<div class="chat-empty">
-      ${miloAvatar('lg')}
+      <img class="flora-hero" src="img/flora-full.png" alt="Milo, a little golden dragon" />
       <div class="eyebrow">Milo · your call concierge</div>
       <h2>Hi, I'm Milo. What call do you need <em>made</em>?</h2>
       <p class="muted">Tell me who to call, what you want, and anything it must never share. I'll draft the plan and show it here for you to confirm.</p>

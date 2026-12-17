@@ -187,3 +187,10 @@ Elodie's steer: the lifestyle page is a static marketing page parallel to the wo
 3. Demo video for the Fireworks buildathon.
 
 **Next:** real call to the demo hotline number (menu + hold + rep), try a Chinese call, then the demo video.
+
+## 2026-12-16 evening — Flora becomes Milo's face; demo prep
+- Flora (golden dragon from Elodie's Drago project) cut out of her magenta-background chibi concept with sharp → `web/img/flora-face.png` (chat/card avatar on a butter circle), `flora-full.png` (new-chat hero with a gentle bob, landing-page sticker "Milo · calls for you"), `favicon.png`. Name stays Milo.
+- Recording-safe screens: every phone number on screen shows only its last 4 digits (`prettyPhone` + `maskPhones` in chat text).
+- Demo prep: clean demo profile (old one backed up), test chats archived (not deleted).
+- Planned demo: Milo calls Elodie's phone and she plays Dana, the Northstar rep (a one-number Twilio account can't call its own hotline, error 21266).
+- Blocked tonight: Fireworks Nexus plan hit its rolling 5-hour usage cap (429 `usage_limit_reached`) — recording moved to 12-17.
