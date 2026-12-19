@@ -6,7 +6,7 @@ What this file is for: the buildathon asks for a working demo and a walkthrough 
 
 **Nexus state (2026-12-15):** `nexus status` → signed in as the project account, Nexus Pro 7-day pass, harness `claude` = **on**. Claude Code in this folder is routed through Fireworks Nexus (model **Nexus Auto**), so every session opened here goes through Nexus by default.
 
-**Prior work disclosed:** only planning notes (idea, name, event notes) and the sibling project Rehearsal Line (`a sibling project (Rehearsal Line)`), which was read for how Twilio ConversationRelay works (TwiML, WebSocket protocol, preemptible filler). No code was copied; Call 4 Me is written fresh in this folder. Call 4 Me's LLM calls at runtime go to the same Fireworks Nexus router key.
+**Prior work disclosed:** only planning notes (idea, name, event notes) and the sibling project Rehearsal Line, which was read for how Twilio ConversationRelay works (TwiML, WebSocket protocol, preemptible filler). No code was copied; Call 4 Me is written fresh in this folder. Call 4 Me's LLM calls at runtime go to the same Fireworks Nexus router key.
 
 ---
 
@@ -182,7 +182,7 @@ Elodie's steer: the lifestyle page is a static marketing page parallel to the wo
 
 ## TODO — next session (set 2026-12-16 night)
 
-1. **A friendly face for the AI — a 小龙人.** Replace Milo's black-circle sticker with **Flora the golden dragon** (芙洛拉·赫瑞德玛 / `fafnir`, a Western golden dragon) from `the drago art folder` (sprites in `art/sprites/chr_fafnir.png`, chibi/stand concepts in `art/concepts/fafnir_*.jpg`; character entry `src/game/characters.ts` ~line 450). Decided: the name stays **Milo**; Flora is Milo's face. Apply to chat avatar, brief card, new-chat empty state, hero sticker, favicon.
+1. **A friendly face for the AI — a 小龙人.** Replace Milo's black-circle sticker with **Flora the golden dragon** (芙洛拉·赫瑞德玛 / `fafnir`, a Western golden dragon) from my art folder for another project (drago) (sprites in `art/sprites/chr_fafnir.png`, chibi/stand concepts in `art/concepts/fafnir_*.jpg`; character entry `src/game/characters.ts` ~line 450). Decided: the name stays **Milo**; Flora is Milo's face. Apply to chat avatar, brief card, new-chat empty state, hero sticker, favicon.
 2. Real-call tests still open: call the demo hotline number (auto menu → hold → Dana asks for a date of birth → assistant refuses + flags), and one Chinese (`zh-CN`) call. Start a fresh cloudflared tunnel first (old ones die), update `PUBLIC_BASE_URL`.
 3. Demo video for the Fireworks buildathon.
 
