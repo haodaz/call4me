@@ -3,3 +3,5 @@ node_modules/
 .vercel
 logs/
 .DS_Store
+submission/
+CLAUDE.md
