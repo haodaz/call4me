@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="icon" type="image/png" href="img/favicon.png" />
-  <link rel="stylesheet" href="styles.css?v=22" />
+  <link rel="stylesheet" href="styles.css?v=28" />
 </head>
 <body>
   <!-- Mobile top bar (narrow screens) ------------------------------------- -->
@@ -255,7 +255,7 @@
             <a id="btn-back-chat" class="ghost hidden" href="#/history">← Back to conversation</a>
             <a class="ghost" href="#/history">All calls</a>
           </span>
-          <button id="btn-ask-again" class="primary">Ask AI to call again</button>
+          <button id="btn-ask-again" class="primary">Call again</button>
         </div>
       </section>
 
@@ -272,11 +272,15 @@
       <!-- Settings ---------------------------------------------------------- -->
       <section id="view-settings" class="view hidden">
         <img class="milo-peek" src="img/milo/chibi.webp" alt="" aria-hidden="true" />
-        <div class="page-head">
+        <div class="page-head settings-head">
           <div class="eyebrow">Settings</div>
           <h1>Connect your phone service</h1>
-          <p class="lede-sm">You can also just tell the AI in a chat: “change my name”, “my Twilio number is…”, “is Twilio connected?”. This page shows the same settings as a form. Keys are saved on this computer only, are never shown in full again, and never go into the code.</p>
+          <p class="lede-sm milo-line"><span class="milo-badge">Milo</span> Only change these if something's off.</p>
         </div>
+        <details class="how-this-works">
+          <summary>How this works</summary>
+          <p>You can also just tell Milo in a chat: “change my name”, “my number is…”, “is my phone service connected?”. This page is the same settings as a form. Keys stay on this computer and are never shown in full again.</p>
+        </details>
 
         <div class="status-grid" id="settings-status"></div>
 
@@ -345,7 +349,7 @@
       <!-- About you (what the assistant remembers) -------------------------- -->
       <section id="view-profile" class="view hidden">
         <div class="page-head notebook-head">
-          <img class="milo-bust" src="img/milo/face-smile.webp" alt="" />
+          <img class="milo-free milo-about" src="img/milo/chibi.webp" alt="" />
           <div>
             <div class="eyebrow">Milo's notebook</div>
             <h1>What I remember about you</h1>
@@ -409,6 +413,6 @@
     </main>
   </div>
 
-  <script src="app.js?v=21" type="module"></script>
+  <script src="app.js?v=28" type="module"></script>
 </body>
 </html>

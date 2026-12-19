@@ -163,7 +163,7 @@ async function loadHealth() {
         ? `<div class="home-status-line">
             <span class="sdot ok"></span>
             <b>Phone service connected</b>
-            <span>Calling from ${esc(h.demoHotline || 'your Twilio number')}${h.publicBaseUrl ? '' : ' · tunnel not set'} · Brain ${esc(brain)}</span>
+            <span>Calling from ${esc(prettyPhone(h.demoHotline || 'your number'))}${h.publicBaseUrl ? '' : ' · tunnel not set'} · Brain ${esc(brain)}</span>
           </div>`
         : `<div class="home-status-line warn">
             <span class="sdot off"></span>
@@ -348,17 +348,20 @@ document.addEventListener('click', (e) => {
 
 function callItem(c) {
   const badge = c.outcome
-    ? `<span class="badge ${esc(c.outcome)}">${esc(outcomeLabel(c.outcome))}</span>`
+    ? c.outcome === 'done'
+      ? `<span class="badge done stamp"><img class="stamp-face" src="img/milo/px-smile.webp" alt="" />${esc(outcomeLabel(c.outcome))}</span>`
+      : `<span class="badge ${esc(c.outcome)}">${esc(outcomeLabel(c.outcome))}</span>`
     : `<span class="badge ${esc(c.status)}">${esc(
         c.status === 'failed' ? 'failed' : c.status === 'ended' ? 'ended' : c.status === 'in_progress' ? 'in progress' : c.status
       )}</span>`;
-  const title = c.headline || c.purpose || c.callee || 'Call';
+  const brand = (c.callee || 'Call').split(/\s+/)[0];
+  const title = c.shortHeadline ? `${brand} · ${c.shortHeadline}` : c.callee || c.purpose || 'Call';
   const sub = [when(c.createdAt), c.callee, c.to ? prettyPhone(c.to) : ''].filter(Boolean).join(' · ');
   const faceMood = c.outcome === 'done' ? 'smile' : c.outcome === 'no_answer' || c.outcome === 'not_done' ? 'worried' : 'neutral';
   return `<a class="recent-item quest-item" href="#/call/${esc(c.id)}">
     ${miloAvatar('quest-face', faceMood)}
     <div class="r-main">
-      <div class="r-title">${esc(title)}${c.simulate ? '<span class="tag-sim">practice</span>' : ''}</div>
+      <div class="r-title">${esc(title)}${c.simulate ? '<span class="tag-sim">Practice</span>' : ''}</div>
       <div class="r-sub">${esc(sub)}</div>
     </div>
     ${c.durationSec ? `<span class="r-dur">${fmtTime(c.durationSec)}</span>` : ''}
@@ -581,11 +584,35 @@ async function loadChat(id) {
   }
 }
 
+const TOOL_ZH = {
+  'Checked settings': '看了设置',
+  'Updated settings': '更新了设置',
+  'Tested Twilio connection': '测试了电话线路',
+  'Looked up call history': '查了通话记录',
+  'Opened a call': '打开了通话',
+  'Drafted a call plan': '拟好了通话计划',
+  'Started a simulated call': '开始了模拟通话',
+  'Dialed the number': '拨出了号码',
+  'Ended the call': '结束了通话',
+  'Checked what I remember': '看了我记住的事',
+  'Updated what I remember': '更新了我记住的事',
+  'Suggested calls': '整理了建议通话',
+};
+const TOOL_SUM_ZH = {
+  'Rehearsal with the simulated hotline': '用模拟热线演练',
+};
+function chatIsZh() {
+  const msgs = state.chat?.messages || [];
+  return /[\u4e00-\u9fff]/.test(msgs.filter((m) => m.role === 'user').map((m) => m.text || '').join(' '));
+}
 function toolPillHtml(t) {
+  const zh = chatIsZh();
+  const label = (zh && TOOL_ZH[t.label]) || t.label || t.name;
+  const sum = maskPhones((zh && TOOL_SUM_ZH[t.summary]) || t.summary || '');
   return `<div class="tool-pill ${t.ok === false ? 'err' : 'ok'}">
     <span class="tool-ico">${t.ok === false ? '!' : '✓'}</span>
-    <span class="tool-label">${esc(t.label || t.name)}</span>
-    <span class="tool-sum">${esc(t.summary || '')}</span>
+    <span class="tool-label">${esc(label)}</span>
+    <span class="tool-sum">${esc(sum)}</span>
   </div>`;
 }
 
@@ -651,7 +678,7 @@ function renderMessages() {
   }
   if (!chat.messages.length) {
     box.innerHTML = `<div class="chat-empty">
-      <img class="milo-bust" src="img/milo/face-smile.webp" alt="Milo, a little golden dragon" />
+      <img class="milo-free milo-empty" src="img/milo/chibi.webp" alt="Milo, a little golden dragon" />
       <h2>Hi, I'm Milo.</h2>
       <p class="muted">Tell me what's going on — I'll take care of the call.</p>
       <div class="chips">
@@ -933,7 +960,7 @@ function briefCardHtml(card) {
       : '';
   return `<div class="bcard ${esc(st)}" data-card="brief">
     <div class="bcard-say">
-      <img class="milo-bust head" src="img/milo/${st === 'cancelled' ? 'face-neutral' : 'face-smile'}.webp" alt="" />
+      <img class="milo-free milo-card" src="img/milo/chibi.webp" alt="" />
       <span>${say}</span>
     </div>
     <div class="bcard-to">
@@ -942,7 +969,7 @@ function briefCardHtml(card) {
       <span class="brief-num">· ${b.to ? esc(prettyPhone(b.to)) : '<span class="warn">no number yet — edit to add one</span>'}${b.language && b.language !== 'en-US' ? ` · <span class="lang-tag">${esc(b.languageName || b.language)}</span>` : ''}</span>
       <span class="bcard-state ${esc(st)}">${esc(badge)}</span>
     </div>
-    <div class="bcard-goal"><span class="k">Goal</span><span class="goal-1" title="${esc(b.goal || '')}">${esc(b.goal || b.purpose || '')}</span></div>
+    <div class="bcard-goal"><span class="k">Goal</span><span class="goal-1" title="${esc(b.goal || '')}">${esc(b.goalShort || b.goal || b.purpose || '')}</span></div>
     <div class="brief-section compact"><h4>May share — only this</h4>
       <div class="say-list">${approved || '<span class="muted">Nothing personal — it will only say why it is calling.</span>'}</div>
     </div>
@@ -1180,19 +1207,25 @@ function reportCardHtml(r) {
       return `<li class="loot-row"><span class="loot-tick">✓</span><span class="loot-text">${esc(x)}</span>${copyable ? `<button class="copy-btn" data-copy="${esc(refVal)}" title="Copy">Copy</button>` : ''}</li>`;
     })
     .join('');
-  const forYou = rep.needsYou?.[0] || rep.nextSteps?.[0] || '';
+  const needs = rep.needsYou || [];
+  const dob = needs.some((x) => /date of birth|birthday|生日/i.test(x));
+  const forLines = [];
+  if (rep.nextSteps?.[0]) forLines.push(rep.nextSteps[0]);
+  if (dob) forLines.push(`If you call them back${refVal ? ` about ${refVal}` : ''}, have your date of birth ready.`);
+  if (!forLines.length && needs.length) forLines.push(`If you call them back${refVal ? ` about ${refVal}` : ''}, they may ask for something I didn't have — be ready with it.`);
+  const forYou = forLines;
   const won = results.some((x) => /credit|refund|\$/i.test(x)) || /credit|refund|\$/i.test(rep.headline || '');
   const refs = (rep.referenceNumbers || [])
     .map((x) => `<div class="ref"><div class="ref-label">${esc(x.label)}</div><div class="ref-value">${esc(x.value)}</div></div>`)
     .join('');
   return `<div class="report-card">
-    ${done && won ? `<div class="loot-banner"><img src="img/milo/dragon-coins.webp" alt="" /></div>` : ''}
+    ${done && won ? `<div class="loot-banner"><img class="dragon-free" src="img/milo/dragon-coins.webp" alt="" /></div>` : ''}
     <div class="report-milo">
-      <img class="milo-bust" src="img/milo/${face}" alt="" />
+      <img class="milo-free milo-report" src="img/milo/chibi.webp" alt="" />
       <div class="report-milo-line">${esc(miloLine)}</div>
     </div>
     ${loot ? `<ul class="loot">${loot}</ul>` : ''}
-    ${forYou ? `<div class="for-you"><div class="for-you-label">For you</div><div>${esc(forYou)}</div></div>` : ''}
+    ${forYou.length ? `<div class="for-you"><div class="for-you-label">For you</div>${forYou.map((x) => `<div>${esc(x)}</div>`).join('')}</div>` : ''}
     <details class="what-happened">
       <summary>What happened</summary>
       <span class="outcome ${esc(rep.outcome)}">${esc(outcomeLabel(rep.outcome))}</span>
@@ -1205,7 +1238,7 @@ function reportCardHtml(r) {
           ${rep.nextSteps?.length ? `<ul>${rep.nextSteps.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : `<div class="muted">Nothing — this one is done.</div>`}
         </div>
         <div class="panel ${rep.needsYou?.length ? 'needs' : ''}">
-          <h4>${rep.needsYou?.length ? 'They asked for something you didn’t approve' : 'Anything that needs you'}</h4>
+          <h4>${needs.length ? 'They asked for something you didn’t share' : 'Anything that needs you'}</h4>
           ${rep.needsYou?.length ? `<ul>${rep.needsYou.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : `<div class="muted">Nothing was asked that the assistant couldn’t handle.</div>`}
         </div>
       </div>
@@ -1246,7 +1279,7 @@ function miloLive(r, ended, waiting) {
   if (last) return { walk: 'idle', mood: 'worried', line: "They asked for something you didn't approve. I didn't share it.", state: 'On the line' };
   if (waiting) return { walk: 'idle', mood: 'neutral', line: "Still on hold. I'm not going anywhere.", state: 'On hold' };
   const who = repName(r);
-  return { walk: 'run', mood: 'smile', line: who ? `Talking to ${who}.` : 'On the line — I’ll handle it.', state: who ? `Talking to ${who}` : 'On the line' };
+  return { walk: 'run', mood: 'smile', line: "I've got this.", state: who ? `Talking to ${who}` : 'On the line' };
 }
 
 function renderPanel() {
@@ -1395,7 +1428,7 @@ async function loadSettings() {
       <div class="status-card">
         <div class="sc-label">Phone service · Twilio</div>
         <div class="sc-value"><span class="sdot ${s.twilio.connected ? 'ok' : 'off'}"></span>${s.twilio.connected ? 'Connected' : 'Not connected'}</div>
-        <div class="sc-sub">${s.twilio.connected ? `Calling from ${esc(s.twilio.phonePretty)}` : 'Add your Account SID, auth token and number below.'}</div>
+        <div class="sc-sub">${s.twilio.connected ? `Calling from ${esc(prettyPhone(s.twilio.phoneNumber || s.twilio.phonePretty))}` : 'Add your Account SID, auth token and number below.'}</div>
       </div>
       <div class="status-card">
         <div class="sc-label">Assistant's brain</div>
@@ -1405,7 +1438,7 @@ async function loadSettings() {
       <div class="status-card">
         <div class="sc-label">Public address</div>
         <div class="sc-value"><span class="sdot ${s.publicBaseUrl ? 'ok' : 'off'}"></span>${s.publicBaseUrl ? 'Tunnel ready' : 'Not set'}</div>
-        <div class="sc-sub">${s.publicBaseUrl ? esc(s.publicBaseUrl) : 'Real calls need an https tunnel to this computer.'}</div>
+        <div class="sc-sub">${s.publicBaseUrl ? `<button type="button" class="linkish" id="sc-url" data-url="${esc(s.publicBaseUrl)}" title="${esc(s.publicBaseUrl)}">Show tunnel address</button>` : 'Real calls need an https tunnel to this computer.'}</div>
       </div>`;
 
     $('s-name').value = s.userName || '';
@@ -1415,9 +1448,12 @@ async function loadSettings() {
     $('s-token').value = '';
     $('s-token').placeholder = s.twilio.authTokenSet ? '•••••••• saved — leave blank to keep' : 'Paste your auth token';
     $('h-token').textContent = s.twilio.authTokenSet ? 'A token is saved. Type a new one only to replace it.' : 'Saved on this computer; never shown again.';
-    $('s-phone').value = s.twilio.phoneNumber || '';
-    $('s-public').value = s.publicBaseUrl || '';
-    $('s-hotline').value = s.demo.hotlineNumber || '';
+    $('s-phone').value = '';
+    $('s-phone').placeholder = s.twilio.phoneNumber ? `${prettyPhone(s.twilio.phoneNumber)} — leave blank to keep` : '+1 332 237 2143';
+    $('s-public').value = '';
+    $('s-public').placeholder = s.publicBaseUrl ? 'Tunnel address saved — leave blank to keep' : 'https://your-tunnel.trycloudflare.com';
+    $('s-hotline').value = '';
+    $('s-hotline').placeholder = s.demo.hotlineNumber ? `${prettyPhone(s.demo.hotlineNumber)} — leave blank to keep` : 'Same as the number above';
     $('s-company').value = s.demo.company || '';
     const langSel = $('s-lang');
     if (langSel) {
@@ -1440,9 +1476,9 @@ $('settings-form').addEventListener('submit', async (e) => {
     userName: $('s-name').value.trim(),
     twilioAccountSid: $('s-sid').value.trim(),
     twilioAuthToken: $('s-token').value.trim(),
-    twilioPhoneNumber: $('s-phone').value.trim(),
-    publicBaseUrl: $('s-public').value.trim(),
-    demoHotlineNumber: $('s-hotline').value.trim(),
+    twilioPhoneNumber: $('s-phone').value.trim() || undefined,
+    publicBaseUrl: $('s-public').value.trim() || undefined,
+    demoHotlineNumber: $('s-hotline').value.trim() || undefined,
     demoCompany: $('s-company').value.trim(),
     callLanguage: $('s-lang') ? $('s-lang').value : undefined,
   };
@@ -1458,6 +1494,13 @@ $('settings-form').addEventListener('submit', async (e) => {
     msg.textContent = err.message;
     msg.className = 'settings-msg err';
   }
+});
+
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('#sc-url');
+  if (!b) return;
+  const url = b.dataset.url;
+  b.textContent = b.textContent === url ? 'Show tunnel address' : url;
 });
 
 $('btn-test-twilio').addEventListener('click', async () => {

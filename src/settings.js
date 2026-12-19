@@ -90,9 +90,11 @@ export function saveSettings(input = {}) {
 
   if (input.twilioPhoneNumber !== undefined) {
     const raw = String(input.twilioPhoneNumber).trim();
-    const phone = raw ? normalizePhone(raw) : '';
-    if (!phone || !/^\+\d{8,15}$/.test(phone)) errors.push('The “calls from” number should look like +1 332 237 2143.');
-    else updates.TWILIO_PHONE_NUMBER = phone;
+    if (raw) {
+      const phone = normalizePhone(raw);
+      if (!phone || !/^\+\d{8,15}$/.test(phone)) errors.push('The “calls from” number should look like +1 332 237 2143.');
+      else updates.TWILIO_PHONE_NUMBER = phone;
+    }
   }
 
   if (input.twilioAccountSid !== undefined) {

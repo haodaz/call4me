@@ -1061,3 +1061,43 @@ h1, h2, h3, .brand-name, .brief-callee, .report-headline, .chat-empty h2, .page-
   .bcard-to b { font-size: 16px; }
 }
 .marquee.marquee-light, .marquee { transform: none !important; }
+.linkish { border: none; background: none; padding: 0; font: inherit; color: var(--accent); font-weight: 600; cursor: pointer; }
+.linkish:hover { text-decoration: underline; }
+
+/* feedback round 2 */
+.settings-head { max-width: 620px; }
+.milo-line { display: flex; align-items: center; gap: 8px; font-weight: 500; color: var(--ink); }
+.milo-badge { font-family: var(--font-display); font-weight: 700; font-size: 12px; letter-spacing: .02em; background: var(--accent-soft); color: var(--accent); border-radius: var(--r-pill); padding: 3px 10px; }
+.how-this-works { margin: -6px 0 16px; font-size: 13.5px; color: var(--muted); }
+.how-this-works > summary { cursor: pointer; font-weight: 600; list-style: none; display: inline-flex; align-items: center; gap: 5px; }
+.how-this-works > summary::-webkit-details-marker { display: none; }
+.how-this-works > summary::before { content: '▸'; font-size: 11px; transition: transform .15s ease; }
+.how-this-works[open] > summary::before { transform: rotate(90deg); }
+.how-this-works p { margin: 8px 0 0; max-width: 620px; line-height: 1.5; }
+.quest-item .tag-sim { flex: none; white-space: nowrap; }
+.quest-item .badge.stamp { display: inline-flex; align-items: center; gap: 5px; background: #fff; color: var(--green); border: 1.5px solid var(--green); border-radius: 8px; padding: 2px 8px 2px 4px; transform: rotate(-4deg); font-weight: 700; letter-spacing: .02em; }
+.stamp-face { width: 18px; height: 18px; border-radius: 5px; }
+
+/* feedback round 2, section 3 — Milo stands free (no frames behind bigger Milo) */
+.milo-bust { border-radius: 0; background: transparent; box-shadow: none; object-fit: contain; filter: drop-shadow(0 5px 5px rgba(60, 40, 20, .16)); }
+.milo-bust.sm { width: 40px; height: 40px; }
+.milo-bust.xs { width: 34px; height: 34px; }
+.milo-free { display: block; flex: none; width: auto; object-fit: contain; filter: drop-shadow(0 7px 7px rgba(60, 40, 20, .16)); }
+.milo-card { height: 66px; margin: -8px -2px -8px -8px; }
+.milo-report { height: 108px; margin: -12px -4px -10px -10px; }
+.milo-about { height: 100px; margin: -10px -6px -18px -10px; }
+.milo-empty { height: 124px; margin: 0 auto 8px; }
+.panel-body .milo-report { height: 86px; margin: -8px -2px -6px -8px; }
+.loot-banner { background: none; border-radius: 0; margin: 0 0 4px; overflow: visible; }
+.loot-banner img, .loot-banner .dragon-free { width: auto; max-width: 100%; height: 152px; object-fit: contain; filter: drop-shadow(0 8px 10px rgba(60, 40, 20, .16)); }
+.panel-body .loot-banner img { height: 104px; }
+.report-milo { align-items: center; margin-bottom: 10px; }
+.notebook-head { align-items: center; }
+.notebook-head .milo-about { align-self: flex-end; }
+@media (max-width: 720px) {
+  .milo-card { height: 56px; }
+  .milo-report { height: 84px; }
+  .milo-about { height: 78px; }
+  .milo-empty { height: 104px; }
+  .loot-banner img { height: 116px; }
+}

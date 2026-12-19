@@ -11,6 +11,7 @@ const SYSTEM = `You write the after-call report for a person whose AI assistant 
 {
   "outcome": "done" | "partial" | "not_done" | "no_answer",
   "headline": "one plain sentence the person can read in two seconds: what happened / what they got",
+  "shortHeadline": "at most 6 words, like 'Technician booked + $12 credit'",
   "summary": "2 to 4 short sentences: what was agreed, what was said, how it ended",
   "results": ["short wins, at most 6 words each, like 'Technician: Thu 1–5 PM', '$12 credit on next bill', 'Ticket NS-48213'; empty array if nothing was achieved"],
   "referenceNumbers": [{"label": "Reference number", "value": "NS-48213"}],
@@ -55,6 +56,7 @@ export async function buildReport({ brief, transcript, flags, meta }) {
   return {
     outcome,
     headline: str(r.headline) || 'Call finished.',
+    shortHeadline: str(r.shortHeadline),
     summary: str(r.summary),
     results: arr(r.results).map(str).filter(Boolean).slice(0, 4),
     referenceNumbers: arr(r.referenceNumbers)
