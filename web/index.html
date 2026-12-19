@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="icon" type="image/png" href="img/favicon.png" />
-  <link rel="stylesheet" href="styles.css?v=28" />
+  <link rel="stylesheet" href="styles.css?v=32" />
 </head>
 <body>
   <!-- Mobile top bar (narrow screens) ------------------------------------- -->
@@ -107,7 +107,7 @@
               <a class="primary big" href="#/app">Open Call 4 Me →</a>
             </div>
             <div class="hero3-milo">
-              <img class="milo-idle" src="img/milo/chibi.webp" alt="Milo, a little golden dragon" />
+              <img class="milo-idle" src="img/milo/chibi.webp" alt="Milo, a little golden dragon" data-milo="landing" data-milo-pop="below" />
               <div class="milo-say">I'll make that call for you.</div>
             </div>
           </div>
@@ -185,7 +185,7 @@
 <section id="view-home" class="view">
         <div class="wb-home2">
           <div class="milo-hello" id="milo-hello" title="Say hi to Milo">
-            <img class="flora-hero" src="img/milo/chibi.webp" alt="Milo, a little golden dragon" />
+            <img class="flora-hero" src="img/milo/chibi.webp" alt="Milo, a little golden dragon" data-milo="home" data-milo-pop="below" />
             <div class="hello-bubble">
               <div>
                 <b id="milo-hello-line">Hi, I'm Milo.</b>
@@ -201,9 +201,7 @@
             </button>
           </div>
           <div class="chips" id="home-prompts"></div>
-          <div class="home-last" id="home-last"></div>
-          <div class="followups-strip hidden" id="home-followups"></div>
-          <div hidden><div id="home-status"></div><div id="home-chats"></div><div id="home-recent"></div></div>
+          <div class="desk2" id="home-desk"></div>
         </div>
       </section>
 
@@ -271,7 +269,7 @@
 
       <!-- Settings ---------------------------------------------------------- -->
       <section id="view-settings" class="view hidden">
-        <img class="milo-peek" src="img/milo/chibi.webp" alt="" aria-hidden="true" />
+        <img class="milo-peek" src="img/milo/chibi.webp" alt="Milo, a little golden dragon" data-milo="settings" data-milo-pop="below" />
         <div class="page-head settings-head">
           <div class="eyebrow">Settings</div>
           <h1>Connect your phone service</h1>
@@ -349,7 +347,7 @@
       <!-- About you (what the assistant remembers) -------------------------- -->
       <section id="view-profile" class="view hidden">
         <div class="page-head notebook-head">
-          <img class="milo-free milo-about" src="img/milo/chibi.webp" alt="" />
+          <img class="milo-free milo-about" src="img/milo/chibi.webp" alt="Milo, a little golden dragon" data-milo="about" data-milo-pop="below" />
           <div>
             <div class="eyebrow">Milo's notebook</div>
             <h1>What I remember about you</h1>
@@ -413,6 +411,6 @@
     </main>
   </div>
 
-  <script src="app.js?v=28" type="module"></script>
+  <script src="app.js?v=31" type="module"></script>
 </body>
 </html>

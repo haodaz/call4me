@@ -233,6 +233,7 @@ function showMain(route) {
   const landing = route === 'landing';
   for (const r of VIEWS) $(`view-${r}`).classList.toggle('hidden', r !== route);
   $('main').classList.toggle('chat-mode', route === 'chat');
+  if (route !== 'chat') $('view-chat')?.classList.remove('newchat');
   $('main').classList.toggle('home-mode', route === 'home');
   $('main').classList.toggle('landing-mode', landing);
   shell.classList.toggle('landing-mode', landing);
@@ -250,7 +251,7 @@ function router() {
   closeRailMobile();
 
   if (route === 'chat' && param === 'new') {
-    createNewChat();
+    showNewChat();
     return;
   }
   if (route === 'chat' && param) {
@@ -289,14 +290,38 @@ window.addEventListener('hashchange', router);
 
 // ------------------------------------------------------------------- home --
 
-async function createNewChat() {
-  try {
-    const res = await fetch('/api/chats', { method: 'POST' });
-    const data = await res.json();
-    location.replace(`#/chat/${data.id}`);
-  } catch {
-    location.hash = '#/app';
-  }
+// New chat: a blank page to start one new call — small Milo, one line, one big input.
+function showNewChat() {
+  state.chatId = null;
+  state.chat = null;
+  showMain('chat');
+  $('view-chat').classList.add('newchat');
+  $('chat-title').textContent = 'New conversation';
+  document.title = 'New conversation · Call 4 Me';
+  $('chat-msgs').innerHTML = `<div class="newchat">
+      <img class="milo-free milo-newchat" src="img/milo/chibi.webp" alt="Milo, a little golden dragon" data-milo="emptyChat" />
+      <h2>Hi, I'm Milo.</h2>
+      <p class="muted">Tell me what's going on — I'll take care of the call.</p>
+      <div class="newchat-input">
+        <textarea id="newchat-input" rows="2" placeholder="Tell Milo what's going on…"></textarea>
+        <button id="newchat-send" class="send" title="Send" aria-label="Send">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+        </button>
+      </div>
+      <div class="chips">${QUICK.map((q, i) => `<button class="chip" data-newchat-quick="${i}">${esc(q.label)}</button>`).join('')}</div>
+    </div>`;
+  wireMilo($('chat-msgs'));
+  $('newchat-send').addEventListener('click', () => {
+    const t = $('newchat-input').value.trim();
+    if (t) startChatWith(t);
+  });
+  $('newchat-input').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      $('newchat-send').click();
+    }
+  });
+  $('newchat-input').focus();
 }
 
 async function startChatWith(text) {
@@ -329,6 +354,15 @@ document.addEventListener('click', (e) => {
     const inp = $('home-input');
     inp.value = QUICK[Number(hp.dataset.homeQuick)].text;
     inp.focus();
+    return;
+  }
+  const nq = e.target.closest('[data-newchat-quick]');
+  if (nq) {
+    const inp = $('newchat-input');
+    if (inp) {
+      inp.value = QUICK[Number(nq.dataset.newchatQuick)].text;
+      inp.focus();
+    }
     return;
   }
   const qc = e.target.closest('[data-quick]');
@@ -371,55 +405,92 @@ function callItem(c) {
 
 async function loadHome() {
   loadRailChats();
+  let calls = [];
+  let openFollowups = [];
   try {
-    const [{ chats }, { calls }] = await Promise.all([fetch('/api/chats').then((r) => r.json()), fetch('/api/calls').then((r) => r.json())]);
-    const chatBox = $('home-chats');
-    chatBox.innerHTML = chats?.length
-      ? chats
-          .slice(0, 5)
-          .map(
-            (c) => `<a class="recent-item" href="#/chat/${esc(c.id)}">
-              <div class="r-main"><div class="r-title">${esc(c.title)}</div><div class="r-sub">${esc(when(c.updatedAt))} · ${c.count} message${c.count === 1 ? '' : 's'}</div></div>
-            </a>`
-          )
-          .join('')
-      : `<div class="desk-empty">No conversations yet — ask for your first call above.</div>`;
-    const last = calls?.[0];
-    const lastLine = $('home-last');
-    if (lastLine) {
-      lastLine.innerHTML = last
-        ? `<a href="#/call/${esc(last.id)}">Last call: ${esc((last.callee || 'Call').replace(/ customer care$/i, ''))}${last.reference ? ` · ticket ${esc(last.reference)}` : ''} →</a>`
-        : '';
-    }
-    const callBox = $('home-recent');
-    callBox.innerHTML = calls?.length ? calls.slice(0, 3).map(callItem).join('') : `<div class="desk-empty">No calls yet.</div>`;
+    const [cRes, pRes] = await Promise.all([fetch('/api/calls').then((r) => r.json()), fetch('/api/profile').then((r) => r.json())]);
+    calls = cRes.calls || [];
+    openFollowups = pRes.openFollowups || [];
   } catch {}
-  loadHomeFollowups();
-}
-
-async function loadHomeFollowups() {
-  const strip = $('home-followups');
-  try {
-    const { openFollowups } = await (await fetch('/api/profile')).json();
-    if (!openFollowups?.length) {
-      strip.classList.add('hidden');
-      strip.innerHTML = '';
-      return;
-    }
-    strip.innerHTML = `<div class="followups-head">
-        <img class="milo-bust xs" src="img/milo/face-neutral.webp" alt="" />
-        <div><b>One small thing left for you, whenever you're ready.</b><span>${esc(maskPhones(openFollowups[0].text))}${openFollowups.length > 1 ? ` · +${openFollowups.length - 1} more` : ''}</span></div>
-        <button class="ghost sm" id="home-ask-today">Let Milo help →</button>
-      </div>`;
-    strip.classList.remove('hidden');
-    $('home-ask-today').addEventListener('click', () =>
-      startChatWith('What should I take care of today? Look at what you know about me and my follow-ups, and suggest the calls worth making.')
-    );
-    return;
-  } catch {
-    strip.classList.add('hidden');
+  renderHomeGreeting(openFollowups.length, calls.length);
+  renderDesk(openFollowups, calls);
+  // After a call result is in: Milo hops once and says the success line.
+  const last = calls[0];
+  if (last && last.outcome === 'done' && !sessionStorage.getItem(`milo-done-${last.id}`)) {
+    sessionStorage.setItem(`milo-done-${last.id}`, '1');
+    setTimeout(() => {
+      const el = document.querySelector('#milo-hello [data-milo]');
+      if (el && !document.hidden) miloReact(el, 'home', "Done. It's handled.");
+    }, 700);
   }
 }
+
+function renderHomeGreeting(waiting, callsN) {
+  const line = $('milo-hello-line');
+  const sub = $('milo-hello-sub');
+  if (!line || !sub) return;
+  const word = { morning: 'Morning', afternoon: 'Afternoon', evening: 'Evening', night: 'Evening' }[timeOfDay()] || 'Hi';
+  if (waiting > 0) {
+    line.textContent = `${word}. ${waiting === 1 ? 'One thing' : `${waiting} things`} waiting on you.`;
+    sub.textContent = 'Want to take a look?';
+  } else if (callsN > 0) {
+    line.textContent = `${word}. All clear. Nothing waiting.`;
+    sub.textContent = '';
+  } else {
+    line.textContent = `${word}.`;
+    sub.textContent = 'Nothing on your plate.';
+  }
+  sub.style.display = sub.textContent ? '' : 'none';
+}
+
+function deskNextLine(text) {
+  if (/credit|refund|\$/i.test(text)) return 'Check if the $12 credit arrived? I can call.';
+  if (/technician|be home|visit|appointment/i.test(text)) return 'Confirm the technician is still coming? I can call.';
+  if (/bill/i.test(text)) return 'Check the next bill for me? I can call.';
+  return 'Take care of this for you? I can call.';
+}
+
+function renderDesk(openFollowups, calls) {
+  const desk = $('home-desk');
+  if (!desk) return;
+  let html = '';
+  if (openFollowups.length) {
+    html += `<section class="desk-card">
+      <div class="desk-title">Waiting on you</div>
+      ${openFollowups.slice(0, 3).map((f) => `<div class="desk-row"><span class="desk-text">${esc(maskPhones(f.text))}</span><button class="ghost sm" data-desk-done="${esc(f.id)}">Done</button></div>`).join('')}
+    </section>`;
+    const f = openFollowups[0];
+    html += `<section class="desk-card">
+      <div class="desk-title">Milo can do next</div>
+      <div class="desk-row"><span class="desk-text">${esc(deskNextLine(f.text))}</span><button class="primary sm" data-desk-ask="${esc(f.text)}">Ask Milo</button></div>
+    </section>`;
+  }
+  if (calls.length) {
+    html += `<section class="desk-card">
+      <div class="desk-title">Recent calls</div>
+      ${calls.slice(0, 3).map(callItem).join('')}
+    </section>`;
+  }
+  if (!html) html = `<div class="desk-empty-line"><img class="milo-bust xs" src="img/milo/px-smile.webp" alt="" /><span>Nothing on your plate. Nice.</span></div>`;
+  desk.innerHTML = html;
+  wireMilo(desk);
+}
+
+document.addEventListener('click', async (e) => {
+  const done = e.target.closest('[data-desk-done]');
+  if (done) {
+    done.disabled = true;
+    try {
+      await fetch(`/api/profile/followups/${done.dataset.deskDone}/status`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ status: 'done' }) });
+    } catch {}
+    loadHome();
+    return;
+  }
+  const ask = e.target.closest('[data-desk-ask]');
+  if (ask) {
+    startChatWith(`Can you take care of this for me? ${ask.dataset.deskAsk}`);
+  }
+});
 
 // --------------------------------------------------------- about you ------
 
@@ -554,6 +625,7 @@ async function loadChat(id) {
   }
   state.chat = chat;
   state.chatId = id;
+  $('view-chat').classList.remove('newchat');
   $('chat-title').textContent = chat.title || 'New conversation';
   document.title = `${chat.title || 'New conversation'} · Call 4 Me`;
   renderMessages();
@@ -678,7 +750,7 @@ function renderMessages() {
   }
   if (!chat.messages.length) {
     box.innerHTML = `<div class="chat-empty">
-      <img class="milo-free milo-empty" src="img/milo/chibi.webp" alt="Milo, a little golden dragon" />
+      <img class="milo-free milo-empty" src="img/milo/chibi.webp" alt="Milo, a little golden dragon" data-milo="emptyChat" />
       <h2>Hi, I'm Milo.</h2>
       <p class="muted">Tell me what's going on — I'll take care of the call.</p>
       <div class="chips">
@@ -688,6 +760,7 @@ function renderMessages() {
     return;
   }
   box.innerHTML = chat.messages.map(messageEl).join('');
+  wireMilo(box);
   scrollBottom(true);
 }
 
@@ -960,7 +1033,7 @@ function briefCardHtml(card) {
       : '';
   return `<div class="bcard ${esc(st)}" data-card="brief">
     <div class="bcard-say">
-      <img class="milo-free milo-card" src="img/milo/chibi.webp" alt="" />
+      <img class="milo-free milo-card" src="img/milo/chibi.webp" alt="Milo, a little golden dragon" data-milo="card" data-milo-pop="above" />
       <span>${say}</span>
     </div>
     <div class="bcard-to">
@@ -1114,6 +1187,7 @@ $('btn-panel').addEventListener('click', () => {
 async function loadPanelCall(callId) {
   closePanelStream();
   state.panel.rec = null;
+  state.panel.hopped = false;
   $('panel-title').textContent = 'Call';
   $('panel-body').innerHTML = `<div class="panel-loading">Loading call…</div>`;
   let rec;
@@ -1218,12 +1292,13 @@ function reportCardHtml(r) {
   const refs = (rep.referenceNumbers || [])
     .map((x) => `<div class="ref"><div class="ref-label">${esc(x.label)}</div><div class="ref-value">${esc(x.value)}</div></div>`)
     .join('');
-  return `<div class="report-card">
-    ${done && won ? `<div class="loot-banner"><img class="dragon-free" src="img/milo/dragon-coins.webp" alt="" /></div>` : ''}
+  return `<div class="report-wrap">
+    ${done && won ? `<div class="report-dragon-wrap"><img class="dragon-free report-dragon" data-milo="report" data-milo-pop="above" src="img/milo/dragon-coins.webp" alt="Milo the dragon lying on coins" /></div>` : ''}
     <div class="report-milo">
-      <img class="milo-free milo-report" src="img/milo/chibi.webp" alt="" />
+      <img class="milo-free milo-report" data-milo="report" data-milo-pop="above" src="img/milo/chibi.webp" alt="Milo, a little golden dragon" />
       <div class="report-milo-line">${esc(miloLine)}</div>
     </div>
+    <div class="report-card">
     ${loot ? `<ul class="loot">${loot}</ul>` : ''}
     ${forYou.length ? `<div class="for-you"><div class="for-you-label">For you</div>${forYou.map((x) => `<div>${esc(x)}</div>`).join('')}</div>` : ''}
     <details class="what-happened">
@@ -1255,6 +1330,7 @@ function reportCardHtml(r) {
         <div class="transcript">${transcriptHtml(r)}</div>
       </details>
     </details>
+    </div>
   </div>`;
 }
 
@@ -1294,6 +1370,12 @@ function renderPanel() {
     document.title = 'Call report · Call 4 Me';
     body.innerHTML = reportCardHtml(r);
     body.scrollTop = 0;
+    wireMilo(body);
+    if (r.report?.outcome === 'done' && !state.panel.hopped) {
+      state.panel.hopped = true;
+      const el = body.querySelector('.milo-report[data-milo]');
+      if (el) setTimeout(() => miloReact(el, 'report', "Done. It's handled."), 350);
+    }
     return;
   }
   const waiting = r.status === 'in_progress' && /^Waiting/i.test(r.statusDetail || '');
@@ -1354,6 +1436,7 @@ async function loadReportPage(id) {
   }
   state.report.rec = rec;
   $('report-body').innerHTML = reportCardHtml(rec);
+  wireMilo($('report-body'));
   const back = $('btn-back-chat');
   if (rec.chatId) {
     back.href = `#/chat/${rec.chatId}`;
@@ -1368,6 +1451,7 @@ async function loadReportPage(id) {
       if (r.id !== state.report.callId) return;
       state.report.rec = r;
       $('report-body').innerHTML = reportCardHtml(r);
+      wireMilo($('report-body'));
       if (['ended', 'failed'].includes(r.status) && r.reportStatus === 'ready') closeReportStream();
     });
   }
@@ -1389,12 +1473,18 @@ async function loadHistory() {
   try {
     const { calls } = await (await fetch('/api/calls')).json();
     if (!calls?.length) {
-      box.innerHTML = `<div class="history-empty quest-empty">
-        <img class="dragon-coins" src="img/milo/dragon-coins.webp" alt="" />
-        <b>No calls yet.</b>
-        <span>Want to try a practice call?</span>
-        <div><button class="primary" id="try-practice">Try a practice call</button></div>
+      box.innerHTML = `<div class="history-scene">
+        <div class="scene-art">
+          <img class="dragon-free scene-dragon" data-milo="historyEmpty" data-milo-pop="above" src="img/milo/dragon-coins.webp" alt="Milo the dragon lying on coins" />
+          <span class="coin c1"></span><span class="coin c2"></span><span class="coin c3"></span><span class="coin c4"></span><span class="coin c5"></span>
+        </div>
+        <div class="scene-text">
+          <b>No calls yet.</b>
+          <span>Want to try a practice call?</span>
+          <div><button class="primary" id="try-practice">Try a practice call</button></div>
+        </div>
       </div>`;
+      wireMilo(box);
       $('try-practice')?.addEventListener('click', () => startChatWith('Let\'s do a practice call to Northstar Internet about my internet dropping out.'));
       return;
     }
@@ -1525,18 +1615,6 @@ $('btn-test-twilio').addEventListener('click', async () => {
 
 // ------------------------------------------------------------------ boot --
 
-// Milo says hi (rotates a little), and answers when you click her.
-function miloGreeting() {
-  const line = $('milo-hello-line');
-  const sub = $('milo-hello-sub');
-  if (!line || !sub) return;
-  const first = !sessionStorage.getItem('milo-met');
-  sessionStorage.setItem('milo-met', '1');
-  if (!first) {
-    line.textContent = 'Hi again.';
-    sub.textContent = 'Anything weighing on you today?';
-  }
-}
 const MILO_TIME_LINES = {
   morning: ['Morning. Coffee first, calls second?', "Morning. What's on your plate today?"],
   afternoon: ['Afternoon. Want to clear one call off the list?', 'Good afternoon. Anything weighing on you?'],
@@ -1547,17 +1625,120 @@ function timeOfDay() {
   const h = new Date().getHours();
   return h < 5 ? 'night' : h < 12 ? 'morning' : h < 18 ? 'afternoon' : h < 22 ? 'evening' : 'night';
 }
-function miloIdleLoop() {
-  const delay = 20000 + Math.random() * 20000;
-  setTimeout(() => {
-    const chibi = document.querySelector('#milo-hello .flora-hero');
-    if (chibi && !document.hidden && !document.getElementById('view-home').classList.contains('hidden')) {
-      chibi.classList.add('hop');
-      setTimeout(() => chibi.classList.remove('hop'), 900);
-    }
-    miloIdleLoop();
-  }, delay);
+// ---- Milo reacts everywhere: one shared component for every [data-milo] image ----
+const MILO_POOLS = {
+  home: ['Leave the hold music to me.', "Who's ruining your day? I'll call them.", "I'll make that call for you.", "You don't have to explain more than that.", 'I never say no to a good refund.'],
+  landing: ["I'll make that call for you.", 'Yes, even the scary ones.', 'Leave the hold music to me.'],
+  emptyChat: ["Tell me what's going on. I'll take it from there.", "Start anywhere — I'll figure out the rest.", "I'm listening."],
+  card: ["Say the word and I'll dial.", "I won't share your birthday. Promise.", "I'll be polite. Mostly."],
+  report: ['Twelve dollars back. I counted it twice.', "Ticket's saved. You can relax.", 'Done. You can go make tea now.'],
+  about: ['I only write down what you tell me.', 'Want me to forget something? Tap the ×.', "I've got a good memory for refunds."],
+  settings: ["Only change these if something's off.", "Careful, that's my phone line."],
+  historyEmpty: ['No calls yet. My gold is getting bored.', 'Give me a call to make. I love a quest.'],
+  history: ["Every one of these, I talked so you didn't have to.", 'Look at all that gold.'],
+};
+const miloLastPick = new Map();
+function miloPick(poolName) {
+  let lines = MILO_POOLS[poolName] || MILO_POOLS.home;
+  if (poolName === 'home') lines = [...MILO_TIME_LINES[timeOfDay()], ...lines];
+  const last = miloLastPick.get(poolName);
+  let i = Math.floor(Math.random() * lines.length);
+  if (lines.length > 1 && i === last) i = (i + 1) % lines.length;
+  miloLastPick.set(poolName, i);
+  return lines[i];
 }
+function miloBubbleFor(el, text) {
+  document.querySelectorAll('.milo-pop').forEach((n) => n.remove());
+  const b = document.createElement('div');
+  b.className = 'milo-pop';
+  b.textContent = text;
+  document.body.appendChild(b);
+  const r = el.getBoundingClientRect();
+  const bw = b.offsetWidth;
+  const bh = b.offsetHeight;
+  const mode = el.dataset.miloPop || 'side';
+  let left;
+  let top;
+  if (mode === 'below') {
+    b.classList.add('below');
+    left = r.left + r.width / 2 - bw / 2;
+    top = r.bottom + 8;
+  } else if (mode === 'above') {
+    b.classList.add('below');
+    left = r.left + r.width / 2 - bw / 2;
+    top = r.top - bh - 8;
+  } else {
+    left = r.right + 10;
+    top = r.top + r.height * 0.2 - bh / 2;
+    if (left + bw > innerWidth - 10) {
+      left = r.left - bw - 10;
+      b.classList.add('left');
+    }
+  }
+  if (left < 8) left = 8;
+  if (left + bw > innerWidth - 8) left = innerWidth - bw - 8;
+  top = Math.max(8, Math.min(innerHeight - bh - 8, top));
+  b.style.left = `${left}px`;
+  b.style.top = `${top}px`;
+  requestAnimationFrame(() => b.classList.add('show'));
+  setTimeout(() => {
+    b.classList.remove('show');
+    setTimeout(() => b.remove(), 260);
+  }, 3000);
+}
+function miloHop(el) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  el.classList.remove('hop');
+  void el.offsetWidth;
+  el.classList.add('hop');
+  setTimeout(() => el.classList.remove('hop'), 420);
+}
+function miloReact(el, poolName, text) {
+  miloHop(el);
+  miloBubbleFor(el, text || miloPick(poolName || el.dataset.milo));
+}
+function wireMilo(root = document) {
+  root.querySelectorAll('[data-milo]').forEach((el) => {
+    if (el.dataset.miloWired) return;
+    el.dataset.miloWired = '1';
+    if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '0');
+    el.setAttribute('role', 'button');
+    el.setAttribute('aria-label', 'Talk to Milo');
+    el.addEventListener('click', (e) => {
+      e.stopPropagation();
+      miloReact(el);
+    });
+    el.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        miloReact(el);
+      }
+    });
+  });
+}
+// Idle nudge: after ~40 s without doing anything, Milo does one small action (no bubble).
+let lastActivity = Date.now();
+let nudged = false;
+['pointerdown', 'keydown'].forEach((ev) =>
+  document.addEventListener(
+    ev,
+    () => {
+      lastActivity = Date.now();
+      nudged = false;
+    },
+    true
+  )
+);
+setInterval(() => {
+  if (document.hidden || nudged) return;
+  if (Date.now() - lastActivity < 40000) return;
+  const els = [...document.querySelectorAll('[data-milo]')].filter((e) => e.offsetParent !== null);
+  if (!els.length) return;
+  const el = els[0];
+  el.classList.add('nudge');
+  setTimeout(() => el.classList.remove('nudge'), 900);
+  nudged = true;
+}, 5000);
 let toastTimer = null;
 function miloSays(text) {
   const t = $('milo-toast');
@@ -1567,14 +1748,7 @@ function miloSays(text) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => t.classList.remove('show'), 4200);
 }
-let lineIdx = 0;
-$('milo-hello')?.addEventListener('click', () => {
-  const pool = lineIdx % 2 === 0 ? MILO_LINES : MILO_TIME_LINES[timeOfDay()];
-  miloSays(pool[Math.floor(lineIdx / 2) % pool.length]);
-  lineIdx++;
-});
-miloGreeting();
-miloIdleLoop();
+wireMilo();
 
 // Copy buttons (ticket numbers on the report)
 document.addEventListener('click', async (e) => {

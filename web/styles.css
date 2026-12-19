@@ -1101,3 +1101,108 @@ h1, h2, h3, .brand-name, .brief-callee, .report-headline, .chat-empty h2, .page-
   .milo-empty { height: 104px; }
   .loot-banner img { height: 116px; }
 }
+
+/* ====================================================================== */
+/* Round 3: Home desk vs New chat · illustrations on the page · Milo reacts */
+/* ====================================================================== */
+
+/* ---- New chat: a blank page to start one new call ---- */
+#view-chat.newchat .composer-wrap { display: none; }
+#view-chat.newchat .chat-scroll { display: flex; align-items: flex-start; justify-content: center; }
+.newchat { max-width: 620px; width: 100%; margin: 0 auto; padding: 7vh 20px 24px; text-align: center; }
+.milo-newchat { height: 104px; margin: 0 auto 8px; }
+.newchat h2 { font-family: var(--font-display); font-size: 32px; letter-spacing: -.02em; margin: 0 0 4px; }
+.newchat p.muted { color: var(--muted); font-size: 16px; margin: 0 0 4px; }
+.newchat-input { display: flex; align-items: flex-end; gap: 10px; background: #fff; border: 1px solid var(--line); border-radius: 24px; box-shadow: var(--shadow-soft); padding: 14px 14px 14px 22px; text-align: left; margin-top: 24px; }
+.newchat-input:focus-within { border-color: rgba(91, 75, 255, .45); box-shadow: 0 0 0 3px rgba(91, 75, 255, .1), var(--shadow-soft); }
+.newchat-input textarea { flex: 1; border: none; outline: none; resize: none; font-size: 18px; line-height: 1.5; background: transparent; min-height: 62px; padding-top: 4px; }
+
+/* ---- Home: Milo's desk ---- */
+.wb-home2 { padding-top: 4vh; }
+.wb-home2 .launch-input { padding: 10px 10px 10px 20px; }
+.wb-home2 #home-input { min-height: 40px; font-size: 16px; }
+.desk2 { max-width: 640px; margin: 30px auto 0; text-align: left; display: grid; gap: 12px; }
+.desk-card { background: #fff; border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow-soft); padding: 14px 16px; }
+.desk-title { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+.desk-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px dashed var(--line); font-size: 14.5px; }
+.desk-row:first-of-type { border-top: none; }
+.desk-text { flex: 1; min-width: 0; line-height: 1.4; }
+.desk-row .ghost.sm, .desk-row .primary.sm { flex: none; padding: 6px 13px; font-size: 13px; }
+.desk-card .recent-item { border: none; padding: 8px 0; margin: 0; border-top: 1px dashed var(--line); border-radius: 0; box-shadow: none; background: transparent; }
+.desk-card .recent-item:first-of-type { border-top: none; }
+.desk-empty-line { display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--muted); font-size: 15px; padding: 6px 0; }
+.desk-empty-line .milo-bust.xs { width: 26px; height: 26px; }
+
+/* ---- Report: art stands on the page, the card holds data only ---- */
+.report-wrap { display: flex; flex-direction: column; }
+.report-dragon-wrap { display: flex; justify-content: center; margin: 0 0 2px; }
+.report-dragon { height: 152px; width: auto; max-width: 100%; object-fit: contain; }
+.report-wrap .report-milo { margin: 0 0 12px; }
+.panel-body .report-dragon { height: 104px; }
+.panel-body .report-wrap .report-milo { margin-bottom: 8px; }
+.panel-body .report-card { background: transparent; border: none; box-shadow: none; padding: 0; }
+.report-card { padding: 16px 18px; }
+
+/* ---- Quest card: chibi stands on the card's corner, overlapping the edge ---- */
+.bcard { position: relative; overflow: visible; }
+.bcard-say { padding-left: 64px; min-height: 44px; align-items: center; }
+.milo-card { position: absolute; left: 14px; top: -26px; height: 78px; margin: 0; }
+.bcard-say span { line-height: 1.35; }
+
+/* ---- Empty history: a little scene on the cream page, no card ---- */
+.history-scene { display: flex; align-items: center; justify-content: center; gap: 44px; padding: 30px 10px 20px; }
+.scene-art { position: relative; flex: none; width: min(400px, 46vw); }
+.scene-dragon { width: 100%; height: auto; animation: dragon-breathe 4.5s ease-in-out infinite; transform-origin: 50% 90%; filter: drop-shadow(0 14px 12px rgba(60, 40, 20, .18)); }
+@keyframes dragon-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.015); } }
+.scene-art .coin { position: absolute; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #FFE9A6 0%, #F5C542 45%, #C9922B 100%); box-shadow: 0 2px 3px rgba(60, 40, 20, .22); }
+.scene-art .c1 { width: 22px; height: 22px; left: 4%; bottom: 8%; transform: rotate(12deg) scaleY(.72); }
+.scene-art .c2 { width: 15px; height: 15px; left: 16%; bottom: 2%; transform: rotate(-18deg) scaleY(.72); }
+.scene-art .c3 { width: 18px; height: 18px; right: 10%; bottom: 4%; transform: rotate(22deg) scaleY(.72); }
+.scene-art .c4 { width: 12px; height: 12px; right: 3%; bottom: 16%; transform: rotate(-8deg) scaleY(.72); }
+.scene-art .c5 { width: 14px; height: 14px; left: 30%; bottom: 0; transform: rotate(30deg) scaleY(.72); }
+.scene-text { max-width: 280px; }
+.scene-text b { display: block; font-family: var(--font-display); font-size: 30px; letter-spacing: -.02em; margin-bottom: 4px; }
+.scene-text span { display: block; color: var(--muted); font-size: 16px; margin-bottom: 16px; }
+@media (max-width: 720px) {
+  .history-scene { flex-direction: column; gap: 16px; padding: 12px 6px 20px; text-align: center; }
+  .scene-art { width: min(280px, 78vw); }
+  .scene-text { max-width: none; }
+}
+@media (prefers-reduced-motion: reduce) { .scene-dragon { animation: none; } }
+
+/* ---- Milo reacts: hover, hop, bubble, nudge ---- */
+[data-milo] { cursor: pointer; outline: none; transition: rotate .15s ease, translate .15s ease, filter .15s ease; -webkit-tap-highlight-color: transparent; }
+[data-milo]:hover, [data-milo]:focus-visible { rotate: 3deg; translate: 0 -2px; }
+[data-milo]:focus-visible { filter: drop-shadow(0 0 0 2px rgba(91, 75, 255, .45)); }
+[data-milo].hop { animation: milo-squash .38s ease; }
+@keyframes milo-squash {
+  0% { scale: 1 1; translate: 0 0; }
+  30% { scale: 1.09 .9; translate: 0 -12px; }
+  62% { scale: .96 1.05; translate: 0 0; }
+  100% { scale: 1 1; translate: 0 0; }
+}
+[data-milo].nudge { animation: milo-nudge .9s ease; }
+@keyframes milo-nudge {
+  0%, 100% { rotate: 0deg; }
+  25% { rotate: -6deg; }
+  55% { rotate: 5deg; }
+  80% { rotate: -2deg; }
+}
+.milo-pop { position: fixed; z-index: 80; max-width: 250px; background: #fff; color: var(--ink); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow-lift); padding: 10px 14px; font-size: 14.5px; line-height: 1.4; font-weight: 500; opacity: 0; translate: 0 6px; transition: opacity .2s ease, translate .2s ease; pointer-events: none; }
+.milo-pop::before { content: ''; position: absolute; left: -7px; top: 50%; margin-top: -6px; width: 12px; height: 12px; background: #fff; border-left: 1px solid var(--line); border-bottom: 1px solid var(--line); transform: rotate(45deg); }
+.milo-pop.left::before { left: auto; right: -7px; transform: rotate(225deg); }
+.milo-pop.show { opacity: 1; translate: 0 0; }
+@media (prefers-reduced-motion: reduce) {
+  [data-milo], [data-milo]:hover { transition: none; rotate: none; translate: none; }
+  [data-milo].hop, [data-milo].nudge { animation: none; }
+  .milo-pop { transition: opacity .2s ease; translate: none; }
+}
+.milo-pop.below::before { left: 50%; top: -7px; margin: 0 0 0 -6px; transform: rotate(135deg); }
+.milo-pop.below.left::before { left: 50%; right: auto; top: -7px; margin: 0 0 0 -6px; transform: rotate(135deg); }
+.desk2 { grid-template-columns: minmax(0, 1fr); }
+.desk-card { min-width: 0; }
+.desk-row .desk-text { overflow-wrap: anywhere; }
+@media (max-width: 720px) {
+  .wb-home2 { padding-left: 16px; padding-right: 16px; }
+  .desk2 { margin-top: 24px; }
+}
