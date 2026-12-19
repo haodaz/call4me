@@ -36,11 +36,11 @@ const dayLabel = (iso) => {
 const outcomeLabel = (o) => ({ done: 'Done', partial: 'Partly done', not_done: 'Not done', no_answer: 'No answer' }[o] || o);
 
 const QUICK = [
-  { cls: 'p1', title: 'Internet down — repair & credit', sub: 'Call Northstar, book a technician and get money back', text: "My internet has been down since Monday. Call Northstar Internet at +1 332 237 2143, get a repair appointment and a credit for the days it was out. My account number is 4471-2290 and my name is Elodie. Don't give my date of birth." },
+  { cls: 'p1', title: 'Internet down — repair & credit', sub: 'Call Northstar, book a technician and get money back', text: "My internet has been down since Monday. Call Northstar Internet at +1 332 237 2143, get a repair appointment and a credit for the days it was out. My account number is 4471-2290 and my name is Elodie Hart. Don't give my date of birth." },
   { cls: 'p2', title: 'What calls did I make?', sub: 'Look up your history and open a report', text: 'What calls did I make? Show me the latest one and its report.' },
   { cls: 'p3', title: 'Is my phone service connected?', sub: 'Check Twilio, the calling number and the tunnel', text: 'Is my phone service connected? Check Twilio and my calling number.' },
   { cls: 'p4', title: 'What should I take care of today?', sub: 'Let it read your follow-ups and suggest the next calls', text: 'What should I take care of today? Look at what you know about me and my follow-ups, and suggest the calls worth making.' },
-  { cls: 'p5', title: 'Change my name', sub: 'Tell it who the assistant says it is calling for', text: 'Change the name the assistant calls for to Elodie.' },
+  { cls: 'p5', title: 'Change my name', sub: 'Tell it who the assistant says it is calling for', text: 'Change the name the assistant calls for to Elodie Hart.' },
 ];
 
 /** Milo — the Call 4 Me assistant. Its face is Flora, a little golden dragon. */
@@ -381,7 +381,7 @@ async function loadHomeFollowups() {
         <div><b>Things to take care of</b><span>${openFollowups.length} follow-up${openFollowups.length === 1 ? '' : 's'} from your calls</span></div>
         <button class="ghost sm" id="home-ask-today">Ask AI what to do →</button>
       </div>
-      <div class="followups-list">${openFollowups.map((f) => `<div class="followup-pill">${esc(f.text)}</div>`).join('')}</div>`;
+      <div class="followups-list">${openFollowups.map((f) => `<div class="followup-pill">${esc(maskPhones(f.text))}</div>`).join('')}</div>`;
     strip.classList.remove('hidden');
     $('home-ask-today').addEventListener('click', () =>
       startChatWith('What should I take care of today? Look at what you know about me and my follow-ups, and suggest the calls worth making.')
@@ -415,7 +415,7 @@ async function loadProfile() {
     ? open
         .map(
           (f) => `<div class="todo-row">
-            <span class="todo-text">${esc(f.text)}</span>
+            <span class="todo-text">${esc(maskPhones(f.text))}</span>
             <span class="todo-btns">
               <button class="ghost sm" data-todo-done="${esc(f.id)}">Done</button>
               <button class="ghost sm subtle" data-todo-remove="${esc(f.id)}">Remove</button>
@@ -427,7 +427,7 @@ async function loadProfile() {
 
   const closedHtml = closed.length
     ? `<details class="profile-closed"><summary>Recently closed (${closed.length})</summary>${closed
-        .map((f) => `<div class="todo-row closed"><span class="todo-text">${esc(f.text)}</span><span class="kind-chip">${f.status === 'done' ? 'done' : 'dismissed'}</span></div>`)
+        .map((f) => `<div class="todo-row closed"><span class="todo-text">${esc(maskPhones(f.text))}</span><span class="kind-chip">${f.status === 'done' ? 'done' : 'dismissed'}</span></div>`)
         .join('')}</details>`
     : '';
 
@@ -436,7 +436,7 @@ async function loadProfile() {
         .map(
           (f) => `<div class="fact-row">
             <span class="kind-chip k-${esc(f.kind)}">${esc(KIND_LABEL[f.kind] || f.kind)}</span>
-            <span class="fact-text">${esc(f.text)}</span>
+            <span class="fact-text">${esc(maskPhones(f.text))}</span>
             <button class="row-x" data-fact-remove="${esc(f.id)}" title="Forget this" aria-label="Forget this">×</button>
           </div>`
         )
@@ -589,7 +589,7 @@ function suggestionCardHtml(card) {
 
 function messageEl(m) {
   if (m.role === 'user') {
-    return `<div class="msg user"><div class="bubble">${esc(m.text)}</div></div>`;
+    return `<div class="msg user"><div class="bubble">${esc(maskPhones(m.text))}</div></div>`;
   }
   let inner = '';
   if (Array.isArray(m.segments) && m.segments.length) {
@@ -1094,7 +1094,7 @@ function transcriptHtml(r) {
       const isAgent = it.role === 'agent';
       return `<div class="tline ${isAgent ? 'agent' : 'other'}">
         <div class="who">${isAgent ? 'Call 4 Me · AI assistant' : 'Other side'} · ${esc(clock(it.at))}</div>
-        <div class="bubble">${esc(it.text)}</div></div>`;
+        <div class="bubble">${esc(maskPhones(it.text))}</div></div>`;
     })
     .join('');
 }

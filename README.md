@@ -8,9 +8,19 @@ Call 4 Me plans the call, shows you the plan (what it will say, what it will **n
 
 Built for the **Fireworks Ultra-fast Buildathon** (Dec 14–20, 2026), Indie track. See `BUILD-LOG.md` for how Fireworks Nexus was used.
 
+![Call 4 Me landing page](docs/screenshots/landing.jpg)
+
+| The plan it shows before dialing | The report after the call |
+| --- | --- |
+| ![Call plan card](docs/screenshots/plan-card.jpg) | ![Call report](docs/screenshots/report.jpg) |
+
+![About you — what Call 4 Me remembers](docs/screenshots/about-you.jpg)
+
+<!-- Demo video: paste the link here once it is uploaded -->
+
 ## The workbench
 
-Open the page and you land on a chat, not a form. Tell the assistant in your own words what you need — "my internet is down, call Northstar and get me a credit, don't share my date of birth", "is Twilio connected?", "what calls did I make?" — and it picks the tools itself: reading and changing settings, looking up call history and reports, drafting the call plan, dialing, ending a call. Phones get the same workbench: the side panel becomes a bottom sheet and the rail a menu.
+Open the workbench and you land on a chat, not a form (the landing page explains the product first). Tell the assistant in your own words what you need — "my internet is down, call Northstar and get me a credit, don't share my date of birth", "is Twilio connected?", "what calls did I make?" — and it picks the tools itself: reading and changing settings, looking up call history and reports, drafting the call plan, dialing, ending a call. Phones get the same workbench: the side panel becomes a bottom sheet and the rail a menu.
 
 - **Tools** (`src/workbench.js`): `get_settings`, `update_settings`, `test_twilio`, `list_calls`, `get_call`, `draft_brief`, `place_call`, `end_call`, `get_profile`, `remember`, `suggest_calls`.
 - **Memory** (`src/profile.js`, `logs/profile.json`): facts about you and open follow-ups; injected into the agent's context each turn; learned in chat via `remember` and after every call automatically; shown and editable on the **About you** page.

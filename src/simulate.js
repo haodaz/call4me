@@ -85,13 +85,14 @@ export async function runSimulation({ brief, holdSeconds = 5, chatId = null }) {
         content: m.text,
       }));
       let reply;
-      for (let attempt = 1; attempt <= 2; attempt++) {
+      for (let attempt = 1; attempt <= 3; attempt++) {
         try {
-          const res = await streamChat({ system: rep.system, messages: rep.messages, maxTokens: 120, temperature: 0.6 });
+          const res = await streamChat({ system: rep.system, messages: rep.messages, maxTokens: 400, temperature: 0.6 });
           reply = res.text.trim();
           logUsage({ stage: 'sim-rep', callId: rec.id, provider: res.provider, ...res.usage, ...res.timing });
           break;
         } catch (err) {
+          console.error(`[sim-rep] attempt ${attempt} failed:`, err.message.slice(0, 120));
           reply = 'Sorry, could you say that again?';
         }
       }
@@ -113,7 +114,7 @@ export async function runSimulation({ brief, holdSeconds = 5, chatId = null }) {
   repLoop();
 
   // Hard stop so a stuck simulation never hangs the page.
-  const maxMs = Math.max(60000, holdSeconds * 1000 + 60000);
+  const maxMs = Math.max(150000, holdSeconds * 1000 + 150000);
   const guard = setTimeout(() => finish('Simulation timed out.'), maxMs);
   guard.unref?.();
 

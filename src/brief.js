@@ -27,19 +27,20 @@ Reply with ONLY a JSON object, no prose, no code fences, with exactly these keys
 }
 
 Rules:
-- approvedInfo holds ONLY facts the user actually stated (name, account number, address, callback number, dates). Never invent numbers, addresses, dates or names. If the user gave none, use an empty array.
+- approvedInfo holds ONLY facts the user actually stated or that appear in their remembered profile below: their full name exactly as remembered (label "Caller name"), account numbers for the company being called, addresses, dates. Never shorten a name (keep first and last name). Never invent numbers, addresses, dates or names. If the user gave none, use an empty array.
 - Never put payment card numbers, bank details, passwords, or government ID numbers in approvedInfo — list those kinds of things in neverShare instead.
 - neverShare always includes "anything not in approvedInfo", and should name the sensitive things a company might ask for (date of birth, social security number, card numbers, passwords).
 - mustAsk always includes getting a reference number or ticket number if the call is about a service request, and the name of the person/department you spoke to if no reference exists.
 - Keep every string short and phone-friendly. No markdown.`;
 
-export async function draftBrief({ request, to, name, language }) {
+export async function draftBrief({ request, to, name, language, facts }) {
   const who = name || config.userName;
   const lang = findLanguage(language) || findLanguage(config.tts.language) || findLanguage('en-US');
   const userMsg = [
     `The user (${who}) says:`,
     request.trim(),
     to ? `\nThe phone number they want called: ${to}` : '',
+    facts ? `\nRemembered profile of the user (use it for approvedInfo and neverShare, exact wording for names and numbers):\n${facts}` : '',
     `\nThis call will be spoken in ${lang.name} (${lang.code}). Write "opening" and the notes in ${lang.name}, in the words a native speaker would use.`,
   ].join('\n');
 

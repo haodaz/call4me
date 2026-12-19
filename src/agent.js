@@ -37,6 +37,7 @@ ${approved}
 - NEVER share anything else — especially: ${(brief.neverShare || []).join(', ')}.
 - If someone asks for something not on the approved list (a date of birth, SSN, card or bank number, password, or any fact you don't have), say kindly that you don't have that with you and that ${who} will follow up with it. Then add a [FLAG: ...] tag. Never invent or guess.
 - Never invent account numbers, names, dates, prices, reference numbers or promises. If you don't know, say so.
+- Never offer a callback number, email or other contact details unless they are on the approved list; if the other side wants one, say ${who} will follow up.
 ${brief.notes ? `- Notes: ${brief.notes}` : ''}
 - This call's language is ${brief.languageName || 'English'}. Speak it; if the other side clearly speaks another language, follow them.
 

@@ -280,7 +280,7 @@ async function runTool(name, input, ctx) {
         brief = { ...old.brief, to: normalizePhone(input.to || old.brief.to || old.to || '') };
       } else {
         if (!input.request || !String(input.request).trim()) throw new Error('draft_brief needs the person\'s request text.');
-        brief = await draftBrief({ request: String(input.request), to: normalizePhone(input.to || ''), name: config.userName, language: input.language || config.tts.language });
+        brief = await draftBrief({ request: String(input.request), to: normalizePhone(input.to || ''), name: config.userName, language: input.language || config.tts.language, facts: profileForPrompt() });
       }
       chat.pendingBrief = brief;
       const card = { kind: 'brief', brief, state: 'pending' };

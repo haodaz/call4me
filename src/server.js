@@ -555,7 +555,7 @@ demoWss.on('connection', (ws) => {
               system,
               messages,
               signal: ac.signal,
-              maxTokens: 160,
+              maxTokens: 400,
               temperature: 0.6,
               onToken: (t) => {
                 if (!spoke) {
@@ -568,7 +568,7 @@ demoWss.on('connection', (ws) => {
             });
             break;
           } catch (err) {
-            if (err.name === 'AbortError' || attempt >= 2 || text.trim()) throw err;
+            if (err.name === 'AbortError' || attempt >= 3 || text.trim()) throw err;
           }
         }
         clearTimeout(fillerTimer);
