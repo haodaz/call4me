@@ -63,6 +63,21 @@ app.post('/api/settings', (req, res) => {
   }
 });
 
+// Demo reset: clean slate for recording (keeps the hand-written About-you facts).
+app.post('/api/demo/reset', async (_req, res) => {
+  try {
+    const { resetDemoState } = await import('./demo-reset.js');
+    const { clearCalls } = await import('./store.js');
+    const { clearChats } = await import('./chat-store.js');
+    const out = resetDemoState();
+    clearCalls();
+    clearChats();
+    res.json(out);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.post('/api/settings/test-twilio', async (_req, res) => {
   res.json(await testTwilio());
 });

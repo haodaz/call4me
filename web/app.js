@@ -356,6 +356,11 @@ document.addEventListener('click', (e) => {
     inp.focus();
     return;
   }
+  const rp = e.target.closest('[data-reply]');
+  if (rp) {
+    if (!state.streaming) sendMessage(rp.dataset.reply);
+    return;
+  }
   const nq = e.target.closest('[data-newchat-quick]');
   if (nq) {
     const inp = $('newchat-input');
@@ -431,7 +436,8 @@ function renderHomeGreeting(waiting, callsN) {
   if (!line || !sub) return;
   const word = { morning: 'Morning', afternoon: 'Afternoon', evening: 'Evening', night: 'Evening' }[timeOfDay()] || 'Hi';
   if (waiting > 0) {
-    line.textContent = `${word}. ${waiting === 1 ? 'One thing' : `${waiting} things`} waiting on you.`;
+    const nw = ['', 'One thing', 'Two things', 'Three things', 'Four things'][waiting] || `${waiting} things`;
+    line.textContent = `${word}. ${nw} for you.`;
     sub.textContent = 'Want to take a look?';
   } else if (callsN > 0) {
     line.textContent = `${word}. All clear. Nothing waiting.`;
@@ -669,6 +675,8 @@ const TOOL_ZH = {
   'Checked what I remember': '看了我记住的事',
   'Updated what I remember': '更新了我记住的事',
   'Suggested calls': '整理了建议通话',
+  'Checked details': '确认了信息',
+  'Offered replies': '给了快捷回复',
 };
 const TOOL_SUM_ZH = {
   'Rehearsal with the simulated hotline': '用模拟热线演练',
@@ -688,10 +696,29 @@ function toolPillHtml(t) {
   </div>`;
 }
 
+function replyChipsHtml(replies) {
+  return `<div class="reply-chips">${(replies || []).map((r) => `<button type="button" class="chip reply-chip" data-reply="${esc(r.send || r.label)}">${esc(r.label)}</button>`).join('')}</div>`;
+}
+
+function confirmCardHtml(card) {
+  const items = (card.items || []).map((x) => `<span class="confirm-chip">${esc(maskPhones(x))}</span>`).join('');
+  const q = card.question ? `<div class="ai-text ai-bubble confirm-q">${esc(card.question)}</div>` : '';
+  return `${q}<div class="confirm-card" data-card="confirm">
+    ${items ? `<div class="confirm-items">${items}</div>` : `<div class="confirm-head"><b>${esc(maskPhones(card.company || ''))}</b></div>`}
+    ${replyChipsHtml(card.replies)}
+  </div>`;
+}
+
+function choicesCardHtml(card) {
+  return `<div class="choices-card" data-card="choices">${replyChipsHtml(card.replies)}</div>`;
+}
+
 function cardHtml(c) {
   if (!c) return '';
   if (c.kind === 'brief') return briefCardHtml(c);
   if (c.kind === 'suggestions') return suggestionCardHtml(c);
+  if (c.kind === 'confirm') return confirmCardHtml(c);
+  if (c.kind === 'choices') return choicesCardHtml(c);
   return '';
 }
 
@@ -713,6 +740,29 @@ function suggestionCardHtml(card) {
   </div>`;
 }
 
+// One idea per bubble: paragraphs (blank line between) become separate bubbles.
+// A single paragraph with two sentences still becomes two bubbles: human beat, then the question.
+function splitBubbles(text) {
+  let parts = String(text || '').split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean);
+  if (parts.length === 1 && !/[✓•]/.test(parts[0]) && parts[0].length > 30) {
+    const m = /^(.{10,80}?[。！？!?])\s*(\S[\s\S]{3,})$/.exec(parts[0]);
+    if (m) parts = [m[1], m[2]];
+  }
+  // A tiny fragment ("从周一到现在？") joins the next sentence instead of floating alone.
+  const merged = [];
+  for (const p of parts) {
+    const prev = merged[merged.length - 1];
+    if (prev !== undefined && prev.length < 10 && !/[✓•]/.test(p)) merged[merged.length - 1] = `${prev}${p}`;
+    else merged.push(p);
+  }
+  return merged;
+}
+function bubblesHtml(text) {
+  const parts = splitBubbles(text);
+  if (!parts.length) return '';
+  return parts.map((p) => `<div class="ai-text ai-bubble">${md(p)}</div>`).join('');
+}
+
 function messageEl(m) {
   if (m.role === 'user') {
     return `<div class="msg user"><div class="bubble">${esc(maskPhones(m.text))}</div></div>`;
@@ -722,7 +772,7 @@ function messageEl(m) {
     // Segments keep the real order: text, then a tool pill, then more text, then a card…
     inner = m.segments
       .map((s) => {
-        if (s.type === 'text') return s.text ? `<div class="ai-text">${md(s.text)}</div>` : '';
+        if (s.type === 'text') return bubblesHtml(s.text);
         if (s.type === 'tool') return toolPillHtml(s);
         if (s.type === 'card') return cardHtml((m.cards || [])[s.index]);
         return '';
@@ -731,14 +781,36 @@ function messageEl(m) {
   } else {
     const tools = (m.toolCalls || []).map(toolPillHtml).join('');
     const cards = (m.cards || []).map(cardHtml).join('');
-    const text = m.text ? `<div class="ai-text">${md(m.text)}</div>` : '';
+    const text = bubblesHtml(m.text);
     inner = tools + text + cards;
   }
   if (!inner.trim()) return '';
-  return `<div class="msg assistant">
+  const note = m.kind === 'call_note' ? ' call-note' : '';
+  return `<div class="msg assistant${note}"${m.at ? ` data-at="${esc(m.at)}"` : ''}>
     ${miloAvatar('', moodForText(m.text || ''))}
     <div class="ai-body"><div class="ai-name">Milo</div>${inner}</div>
   </div>`;
+}
+
+// After a call: bubble → dots → ticked list → dots → the one small thing.
+function staggerNotes(box) {
+  box.querySelectorAll('.msg.call-note').forEach((mEl) => {
+    const at = Date.parse(mEl.dataset.at || '');
+    if (!at || Date.now() - at > 20000) return;
+    const bubbles = [...mEl.querySelectorAll('.ai-bubble')];
+    bubbles.forEach((b, i) => {
+      if (i === 0) return;
+      b.classList.add('waiting');
+      const dots = document.createElement('div');
+      dots.className = 'typing-dots';
+      dots.innerHTML = '<span></span><span></span><span></span>';
+      b.parentElement.insertBefore(dots, b);
+      setTimeout(() => {
+        dots.remove();
+        b.classList.remove('waiting');
+      }, 650 + (i - 1) * 800);
+    });
+  });
 }
 
 function renderMessages() {
@@ -761,6 +833,7 @@ function renderMessages() {
   }
   box.innerHTML = chat.messages.map(messageEl).join('');
   wireMilo(box);
+  staggerNotes(box);
   scrollBottom(true);
 }
 
@@ -787,6 +860,7 @@ function addLiveAssistant() {
     errEl: el.querySelector('.ai-err'),
     curTextEl: null,
     curText: '',
+    parts: [],
     pills: new Map(),
   };
 }
@@ -855,17 +929,38 @@ function makeHandlers(live, { skipUser = false } = {}) {
     },
     delta: (d) => {
       if (!live.curTextEl) {
-        live.curTextEl = document.createElement('div');
-        live.curTextEl.className = 'ai-text';
-        live.bodyEl.insertBefore(live.curTextEl, live.errEl);
+        live.curTextEl = true;
         live.curText = '';
+        live.parts = [];
       }
       live.curText += d.text;
-      live.curTextEl.innerHTML = md(live.curText);
+      const parts = live.curText.split(/\n\s*\n/);
+      while (live.parts.length < parts.length) {
+        const idx = live.parts.length;
+        const el = document.createElement('div');
+        el.className = 'ai-text ai-bubble';
+        if (idx > 0) {
+          const dots = document.createElement('div');
+          dots.className = 'typing-dots';
+          dots.innerHTML = '<span></span><span></span><span></span>';
+          live.bodyEl.insertBefore(dots, live.errEl);
+          el.classList.add('waiting');
+          setTimeout(() => {
+            dots.remove();
+            el.classList.remove('waiting');
+            scrollBottom();
+          }, 650);
+        }
+        live.bodyEl.insertBefore(el, live.errEl);
+        live.parts.push(el);
+      }
+      live.parts[live.parts.length - 1].innerHTML = md(parts[parts.length - 1].trim());
       scrollBottom();
     },
     tool_start: (d) => {
       live.curTextEl = null;
+      live.curText = '';
+      live.parts = [];
       const pill = liveInsertBeforeErr(
         live,
         `<div class="tool-pill running" data-tool-id="${esc(d.id)}"><span class="tool-ico"><span class="spin"></span></span><span class="tool-label">${esc(d.name)}…</span><span class="tool-sum"></span></div>`
@@ -883,10 +978,28 @@ function makeHandlers(live, { skipUser = false } = {}) {
       scrollBottom();
     },
     card: (d) => {
-      if (d.card?.kind === 'brief' || d.card?.kind === 'suggestions') {
+      if (['brief', 'suggestions', 'confirm', 'choices'].includes(d.card?.kind)) {
         live.curTextEl = null;
-        liveInsertBeforeErr(live, cardHtml(d.card));
-        scrollBottom(true);
+        live.curText = '';
+        live.parts = [];
+        const insert = () => {
+          liveInsertBeforeErr(live, cardHtml(d.card));
+          scrollBottom(true);
+        };
+        if (d.card.kind === 'brief' || d.card.kind === 'confirm') {
+          // bubble → a short pause (dots) → the plan card
+          const dots = document.createElement('div');
+          dots.className = 'typing-dots';
+          dots.innerHTML = '<span></span><span></span><span></span>';
+          live.bodyEl.insertBefore(dots, live.errEl);
+          scrollBottom();
+          setTimeout(() => {
+            dots.remove();
+            insert();
+          }, 700);
+        } else {
+          insert();
+        }
       }
     },
     card_update: () => {},
@@ -1591,6 +1704,25 @@ document.addEventListener('click', (e) => {
   if (!b) return;
   const url = b.dataset.url;
   b.textContent = b.textContent === url ? 'Show tunnel address' : url;
+});
+
+document.addEventListener('click', async (e) => {
+  const fresh = e.target.closest('#btn-start-fresh');
+  if (!fresh) return;
+  fresh.disabled = true;
+  fresh.textContent = 'Clearing…';
+  try {
+    const res = await fetch('/api/demo/reset', { method: 'POST' });
+    const d = await res.json();
+    fresh.textContent = 'Start fresh';
+    fresh.disabled = false;
+    miloSays(`Fresh start — ${d.clearedCalls} call${d.clearedCalls === 1 ? '' : 's'} cleared.`);
+    loadSettings();
+    loadHealth();
+  } catch {
+    fresh.textContent = 'Start fresh';
+    fresh.disabled = false;
+  }
 });
 
 $('btn-test-twilio').addEventListener('click', async () => {

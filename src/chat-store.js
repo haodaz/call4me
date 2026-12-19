@@ -109,3 +109,8 @@ export function newMessageId() {
 }
 
 export { config as _config };
+
+/** Forget every chat in memory (used by the demo reset). */
+export function clearChats() {
+  chats.clear();
+}

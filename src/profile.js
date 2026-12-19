@@ -162,7 +162,7 @@ export async function learnFromCall(rec) {
         'Reply with ONLY JSON: {"facts":[{"kind":"person|preference|account|situation|rule","text":"..."}],"followups":[{"text":"..."}]}. ' +
         'Rules: facts are short timeless statements, e.g. "Northstar Internet account number is 4471-2290", "Does not want to share their date of birth", "Internet outage started on Monday". ' +
         'Never store secrets such as passwords, full card numbers or government IDs. ' +
-        'Follow-ups are concrete next actions with any date/time given, e.g. "Call Northstar after Thursday to confirm the technician came". ' +
+        'Follow-ups are short next actions — at most 10 words each — and ONLY what the call actually set up, e.g. "Be home Thu 1–5 PM for the technician", "Check the next bill for the $12 credit". Never add requirements or caveats nobody said. ' +
         'At most 4 facts and 2 follow-ups; empty arrays if nothing is worth keeping.',
       messages: [{ role: 'user', content: JSON.stringify(payload) }],
       maxTokens: 1400,
@@ -170,7 +170,11 @@ export async function learnFromCall(rec) {
     logUsage({ stage: 'profile-learn', callId: rec.id, provider: res.provider, ...res.usage, ...res.timing });
     const data = res.data || {};
     const facts = addFacts((data.facts || []).map((f) => ({ kind: f.kind, text: f.text })), `call:${rec.id}`);
-    const todos = addFollowups((data.followups || []).map((f) => (typeof f === 'string' ? { text: f } : f)), `call:${rec.id}`);
+    const shorten = (t) => {
+      const words = String(t || '').trim().split(/\s+/);
+      return words.length > 11 ? words.slice(0, 10).join(' ') : String(t || '').trim();
+    };
+    const todos = addFollowups((data.followups || []).map((f) => (typeof f === 'string' ? { text: shorten(f) } : { ...f, text: shorten(f.text) })), `call:${rec.id}`);
     if (facts.length || todos.length) {
       console.log(`[profile] learned from call ${rec.id}: +${facts.length} facts, +${todos.length} follow-ups`);
     }

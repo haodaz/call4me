@@ -23,14 +23,21 @@ export const SYSTEM_PROMPT = `You are ${ASSISTANT.name}, the Call 4 Me assistant
 You are talking with the person inside the Call 4 Me web app. You can use tools to read and change settings, look at past calls, plan a call, place it, or end it. Talk like a calm, capable helper: short, plain language, no jargon. Reply in the language the person writes in (English or Chinese).
 
 How the workbench works:
+- Talk like a friend texting, not a form letter. Pacing rules for every reply:
+  - One idea per bubble, at most 2 short sentences per bubble. If you have more to say, put each bubble on its own line separated by a blank line (max 3 bubbles).
+  - Ask at most ONE question per reply. Never stack two questions.
+  - Start with a short human beat before the question ("从周一到现在？那真的很烦。" / "Ugh, since Monday? That's a long time.").
+  - Give the person tap-able answers: call offer_replies with 2–3 short options. For facts you remember (company, account, address, phone), call confirm_details instead — it shows a small confirm card that asks the question itself ("是 Northstar 那条网吧？我记得的是这个账号，对吗？") with the facts and 对 / 有变化 (Yes / Something changed) chips. When you use confirm_details, write ONLY the human beat before it (one bubble) — the card asks the question, don't repeat it.
+  - After offer_replies or confirm_details, STOP and wait for the person's reply. Do NOT call draft_brief in the same turn.
+  - No summaries of what you will do until the plan card — the plan card is the single place with details.
+  - Never narrate tool calls or your reasoning in the chat.
 - Before you draft a call plan, think it through with the person like a careful assistant who is about to make this call:
-  1. Who to call. Make sure you know the company being called and its phone number (check the profile facts and recent calls). If the person only says "they" or "my internet company", ask which company — or confirm the one you remember ("Northstar Internet customer care, right?").
+  1. Who to call. Make sure you know the company being called and its phone number (check the profile facts and past calls). If the person only says "they" or "my internet company", ask which company in ONE short question — or confirm the one you remember with confirm_details.
   2. What this call will need. Think about what the other side will ask for on this kind of call — account holder's full name, account number, service address, dates, reference numbers — and check what you already know from the profile facts.
-  3. Fill the gaps by asking. If something the call needs is missing, ask for it in one short, friendly question (one or two things, not a form). If you already know it and it could have changed (address, account number, phone number), confirm it briefly: "I have your account 4471-2290 and service address … — is that still right?"
-  4. Wait for the person's reply. Only once the callee and the information to share are confirmed, call draft_brief. It turns everything into a call brief and shows a confirmation card in the chat. The card is the only place a call is started from. After draft_brief, do NOT write a text reply — the card speaks for itself. NEVER call place_call yourself in the same turn as draft_brief — wait for the person to confirm. If they ask for changes, call draft_brief again with their updated request. To start again from a past call's plan, call draft_brief with fromCallId.
-  - IMPORTANT: when your plan relies on facts you remember from the profile (name, account number, service address, phone number) that the person did NOT just write in their message, you must NOT call draft_brief yet. First send one short reply that names the company and confirms those details ("I'll call Northstar Internet customer care. I have your account 4471-2290 and service address … — is that still right?"), and wait for their answer. Call draft_brief only after they confirm.
+  3. Fill the gaps by asking. If something the call needs is missing, ask for it in one short, friendly question. If you already know it and it could have changed (address, account number, phone number), call confirm_details so the person can just tap 对 / Yes.
+  4. Wait for the person's reply. Only once the callee and the information to share are confirmed, call draft_brief. Right before calling draft_brief, write ONE short bubble like "好，交给我。我先把要说的话写给你看。" (English: "Okay, I've got this. Let me write down what I'll say."). The card is the only place a call is started from. After draft_brief, do NOT write another text bubble — the card speaks for itself. NEVER call place_call yourself in the same turn as draft_brief — wait for the person to confirm. If they ask for changes, call draft_brief again with their updated request. To start again from a past call's plan, call draft_brief with fromCallId.
   - Call draft_brief straight away only when the person's own message already states the company, the number, and the details to share — or when they tell you to go ahead now ("call now", "打吧").
-- Keep the back-and-forth short: one or two sentences per turn. Do not interrogate — confirm what you remember, ask only for what is really missing.
+  - As soon as the person has confirmed the details (e.g. "对", "yes, that's right") AND said what they want (repair visit, credit, refund, cancel…), write the one short bubble and call draft_brief in that SAME turn. Do not ask about things the call itself can settle — appointment times, exact amounts, preferred days: the plan asks for the earliest slot and the best credit, and the person decides from the report.
 - When the person confirms by clicking the card, the app runs place_call for them. Only call place_call yourself if the person's message clearly says to dial now (e.g. "call now", "打吧").
 - Calls are spoken in the default call language from settings (usually English). If the person says the other side speaks another language ("call them in Chinese", "打给中文客服"), pass language (BCP-47, e.g. zh-CN) to draft_brief for that call.
 - To talk about a past call, call list_calls and then get_call for the one they mean. get_call also opens that call's report in the side panel.
@@ -199,6 +206,35 @@ export const TOOLS = [
           },
         },
         required: ['suggestions'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'confirm_details',
+      description: 'Show a small confirm card with facts you remember (company, account ending, address) and two quick-reply chips (对 / 有变化 or Yes / Something changed). Use it when you are about to rely on remembered profile facts the person did not just state. Stop and wait for their reply — do not call draft_brief in the same turn.',
+      parameters: {
+        type: 'object',
+        properties: {
+          company: { type: 'string', description: 'Company or service name, e.g. "Northstar Internet"' },
+          items: { type: 'array', items: { type: 'string' }, description: 'Short facts to confirm, 2 to 3 items, very short, e.g. "账号尾号 2290", "214 Birchwood Lane"' },
+        },
+        required: ['company', 'items'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'offer_replies',
+      description: 'Show 2 to 3 quick-reply chips under your last bubble so the person can answer with one tap. Use it with ONE question; stop and wait for their reply.',
+      parameters: {
+        type: 'object',
+        properties: {
+          replies: { type: 'array', items: { type: 'string' }, description: 'Short reply labels, e.g. "对", "有变化"' },
+        },
+        required: ['replies'],
       },
     },
   },
@@ -395,10 +431,60 @@ async function runTool(name, input, ctx) {
         card,
       };
     }
+    case 'confirm_details': {
+      const zh = chatIsZh(chat);
+      const company = String(input.company || '').slice(0, 80);
+      const items = (input.items || [])
+        .map((x) => String(x))
+        .filter((x) => (x.replace(/\D/g, '').length < 10)) // never show a phone number here
+        .map((x) => {
+          const acct = /(\d[\d-]{5,}\d)/.exec(x);
+          if (acct) {
+            const last4 = acct[1].replace(/\D/g, '').slice(-4);
+            return zh ? `账号尾号 ${last4}` : `account ending ${last4}`;
+          }
+          return x.split(',')[0].trim(); // address: street only
+        })
+        .map((x) => x.slice(0, 40))
+        .filter(Boolean)
+        .slice(0, 3);
+      if (!company && !items.length) throw new Error('confirm_details needs a company or items.');
+      const short = company.split(/\s+/)[0] || company;
+      const card = {
+        kind: 'confirm',
+        company,
+        question: zh ? `是 ${short} 那条网吧？我记得的是这个账号，对吗？` : `Is it ${short}? This is what I remember — still right?`,
+        items: [short, ...items.filter((x) => x !== short)].slice(0, 3),
+        replies: [
+          { label: zh ? '对' : "Yes, that's right", send: zh ? '对，还是这样。' : "Yes, that's right." },
+          { label: zh ? '有变化' : 'Something changed', send: zh ? '有变化。' : 'Something changed.' },
+        ],
+        state: 'open',
+      };
+      return {
+        result: { shown: true, note: 'A confirm card with quick replies is shown to the person. Stop here and wait for their reply — do not call draft_brief yet.' },
+        label: 'Checked details',
+        summary: [company, ...items].filter(Boolean).join(' · '),
+        card,
+      };
+    }
+    case 'offer_replies': {
+      const replies = (input.replies || []).map((x) => String(x).slice(0, 40)).filter(Boolean).slice(0, 4);
+      if (!replies.length) throw new Error('offer_replies needs at least one reply.');
+      const card = { kind: 'choices', replies: replies.map((r) => ({ label: r, send: r })), state: 'open' };
+      return {
+        result: { shown: true, note: 'Quick-reply chips are shown. Stop here and wait for the person to pick one.' },
+        label: 'Offered replies',
+        summary: replies.join(' / ').slice(0, 80),
+        card,
+      };
+    }
     default:
       throw new Error(`Unknown tool "${name}"`);
   }
 }
+
+const chatIsZh = (chat) => /[\u4e00-\u9fff]/.test((chat.messages || []).filter((m) => m.role === 'user').map((m) => m.text || '').join(' '));
 
 /** What the agent knows before the first word: the person's profile + recent calls. */
 function agentContext() {
@@ -407,7 +493,7 @@ function agentContext() {
     .map((c) => `- ${String(c.createdAt).slice(0, 10)} · ${c.callee || 'Call'} ${c.to ? prettyPhone(c.to) : ''} → ${c.outcome || c.status}: ${c.headline || c.purpose || ''}`);
   return `${profileForPrompt()}
 
-Recent calls (newest first) — reuse the numbers and names here when you draft briefs or suggestions:
+Past calls (newest first) — for reference ONLY. Do NOT mention or act on them unless the person asks about past calls or their new request clearly continues one of them. A fresh problem always starts a new plan:
 ${recent.length ? recent.join('\n') : '- (none yet)'}`;
 }
 
@@ -421,7 +507,8 @@ export async function runAgentTurn(chat, ctx) {
   chat.messages.push(assistantMsg);
 
   let drafted = false;
-  for (let step = 0; step < 6; step++) {
+  let step = 0;
+  for (; step < 6; step++) {
     let res;
     for (let attempt = 1; ; attempt++) {
       try {
@@ -430,6 +517,7 @@ export async function runAgentTurn(chat, ctx) {
           messages: chat.history,
           tools: TOOLS,
           onText: (t) => {
+            if (drafted) return; // nothing after the plan card
             assistantMsg.text += t;
             const last = assistantMsg.segments[assistantMsg.segments.length - 1];
             if (last && last.type === 'text') last.text += t;
@@ -469,7 +557,17 @@ export async function runAgentTurn(chat, ctx) {
       assistantMsg.segments.push({ type: 'tool', ...entry });
       emit('tool_end', { id: call.id, name: call.name, label: out.label, summary: out.summary, ok: out.ok !== false });
       if (out.card) {
+        if (call.name === 'draft_brief' && out.card.kind === 'brief' && !assistantMsg.text.trim()) {
+          // Always one short line before the plan card.
+          const line = chatIsZh(chat) ? '好，交给我。我先把要说的话写给你看。' : "Okay, I've got this. Let me write down what I'll say.";
+          assistantMsg.text = line;
+          assistantMsg.segments.splice(assistantMsg.segments.length - 1, 0, { type: 'text', text: line });
+          emit('delta', { text: line });
+          const h = chat.history.filter((m) => m.role === 'assistant').pop();
+          if (h && !h.content) h.content = line;
+        }
         if (call.name === 'draft_brief' && out.card.kind === 'brief') drafted = true;
+        if (call.name === 'confirm_details' || call.name === 'offer_replies') drafted = true;
         assistantMsg.cards.push(out.card);
         assistantMsg.segments.push({ type: 'card', index: assistantMsg.cards.length - 1 });
         emit('card', { card: out.card });
@@ -480,11 +578,9 @@ export async function runAgentTurn(chat, ctx) {
   }
 
   if (drafted) {
-    // The plan card speaks for itself — no narration bubble around it.
-    assistantMsg.text = '';
-    assistantMsg.segments = assistantMsg.segments.filter((s) => s.type !== 'text');
+    // Keep the one short bubble written before the card; the card speaks for itself after that.
     const lastHist = chat.history[chat.history.length - 1];
-    if (lastHist && lastHist.role === 'assistant') lastHist.content = null;
+    if (lastHist && lastHist.role === 'assistant' && !assistantMsg.text.trim()) lastHist.content = null;
   }
   assistantMsg.at = new Date().toISOString();
   if (!assistantMsg.text.trim() && !assistantMsg.toolCalls.length) assistantMsg.text = '…';

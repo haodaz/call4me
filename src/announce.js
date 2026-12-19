@@ -35,7 +35,7 @@ export function announceCallEnd(callId) {
     } else if (dob) {
       one = `${one ? one + ' ' : ''}If you call them back${refV ? ` about ${refV}` : ''}, have your date of birth ready.`;
     }
-    if (one) text += `\n\n${zh ? '还有一件小事留给你，准备好了再说：' : "One small thing left for you, whenever you're ready."}\n• ${one}`;
+    if (one) text += `\n\n${zh ? '还有一件小事，等你有空再说：' : "One small thing left for you, whenever you're ready."}\n• ${one}`;
     if ((rec.durationSec || 0) > 90) text += `\n\n${zh ? '这通电话有点长。谢谢你让我替你打。' : 'That was a long one. Thank you for letting me take it.'}`;
     chat.messages.push({ id: newMessageId(), role: 'assistant', text, at: new Date().toISOString(), toolCalls: [], cards: [], kind: 'call_note', callId });
     chat.history.push({ role: 'assistant', content: text });

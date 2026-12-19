@@ -3,12 +3,13 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Call 4 Me — an AI assistant that makes the phone calls you'd rather not: it waits on hold, talks for you, and reports back.",
+  "description": "Call 4 Me \u2014 an AI assistant that makes the phone calls you'd rather not: it waits on hold, talks for you, and reports back.",
   "scripts": {
     "start": "node src/server.js",
     "smoke": "node scripts/smoke.mjs",
     "hold-music": "node scripts/make-hold-music.mjs",
-    "webhook": "node scripts/set-webhook.mjs"
+    "webhook": "node scripts/set-webhook.mjs",
+    "demo:reset": "node scripts/demo-reset.mjs"
   },
   "dependencies": {
     "dotenv": "^16.4.5",

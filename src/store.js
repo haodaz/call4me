@@ -163,3 +163,8 @@ export function persist(rec) {
     console.warn('[store] could not persist call:', err.message);
   }
 }
+
+/** Forget every call in memory (used by the demo reset). */
+export function clearCalls() {
+  calls.clear();
+}

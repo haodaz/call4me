@@ -1206,3 +1206,28 @@ h1, h2, h3, .brand-name, .brief-callee, .report-headline, .chat-empty h2, .page-
   .wb-home2 { padding-left: 16px; padding-right: 16px; }
   .desk2 { margin-top: 24px; }
 }
+
+/* ====================================================================== */
+/* Round 4: gentle pacing — bubbles, typing dots, confirm card, reply chips */
+/* ====================================================================== */
+.msg.assistant .ai-body { min-width: 0; }
+.ai-bubble { width: fit-content; max-width: 100%; background: #fff; border: 1px solid var(--line); border-radius: 4px 16px 16px 16px; padding: 9px 14px; margin: 0 0 6px; box-shadow: 0 1px 2px rgba(60, 40, 20, .04); }
+.ai-bubble.waiting { visibility: hidden; }
+.ai-bubble:last-child { margin-bottom: 0; }
+.ai-bubble p:last-child { margin-bottom: 0; }
+.ai-bubble .opening { margin-top: 4px; }
+.typing-dots { display: inline-flex; gap: 5px; padding: 9px 14px; margin: 0 0 6px; background: #fff; border: 1px solid var(--line); border-radius: 4px 16px 16px 16px; width: fit-content; }
+.typing-dots span { width: 6px; height: 6px; border-radius: 50%; background: #C9A227; animation: milo-dot 1s infinite ease-in-out; }
+.typing-dots span:nth-child(2) { animation-delay: .15s; }
+.typing-dots span:nth-child(3) { animation-delay: .3s; }
+.confirm-card { background: #fff; border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow-soft); padding: 12px 14px; margin-top: 8px; width: fit-content; max-width: 440px; }
+.confirm-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-family: var(--font-display); font-size: 15px; }
+.confirm-head .milo-bust.xs { width: 24px; height: 24px; filter: none; }
+.confirm-items { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.confirm-chip { font-size: 13px; background: var(--accent-soft); color: var(--accent); border-radius: var(--r-pill); padding: 4px 11px; font-weight: 600; }
+.reply-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.reply-chip { cursor: pointer; font-weight: 600; }
+.choices-card { margin-top: 6px; }
+.confirm-card { margin-top: 2px; }
+.confirm-items .confirm-chip:first-child { background: var(--ink); color: #fffaf0; }
+.tool-pill + .bcard, .bcard { margin-top: 22px; }
