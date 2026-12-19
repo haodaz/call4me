@@ -354,9 +354,11 @@ function callItem(c) {
       )}</span>`;
   const title = c.headline || c.purpose || c.callee || 'Call';
   const sub = [when(c.createdAt), c.callee, c.to ? prettyPhone(c.to) : ''].filter(Boolean).join(' · ');
-  return `<a class="recent-item" href="#/call/${esc(c.id)}">
+  const faceMood = c.outcome === 'done' ? 'smile' : c.outcome === 'no_answer' || c.outcome === 'not_done' ? 'worried' : 'neutral';
+  return `<a class="recent-item quest-item" href="#/call/${esc(c.id)}">
+    ${miloAvatar('quest-face', faceMood)}
     <div class="r-main">
-      <div class="r-title">${esc(title)}${c.simulate ? '<span class="tag-sim">simulated</span>' : ''}</div>
+      <div class="r-title">${esc(title)}${c.simulate ? '<span class="tag-sim">practice</span>' : ''}</div>
       <div class="r-sub">${esc(sub)}</div>
     </div>
     ${c.durationSec ? `<span class="r-dur">${fmtTime(c.durationSec)}</span>` : ''}
@@ -888,17 +890,33 @@ $('btn-send').addEventListener('click', () => {
 function briefCardHtml(card) {
   const b = card.brief || {};
   const st = card.state || 'pending';
-  const badge = { pending: 'Waiting for your OK', confirmed: 'Calling…', simulated: 'Simulated call', cancelled: 'Not now' }[st] || '';
+  const badge = { pending: 'Waiting for your OK', confirmed: 'Calling…', simulated: 'Practice call', cancelled: 'Not now' }[st] || '';
+  const plain = (x) => (/anything not/i.test(x) ? "anything you didn't approve" : x);
   const approved = (b.approvedInfo || []).map((x) => `<span class="say"><b>${esc(x.label)}</b> ${esc(x.value)}</span>`).join('');
+  const never = (b.neverShare || []).map(plain);
+  const say =
+    st === 'pending'
+      ? "Here's what I'll say. Nothing goes out until you say yes."
+      : st === 'cancelled'
+        ? 'No problem — nothing was dialed.'
+        : st === 'simulated'
+          ? "Here's the plan — practicing on the practice line."
+          : "Here's the plan — dialing now.";
   const actions =
     st === 'pending'
       ? `<div class="bcard-actions">
           <button class="primary" data-card-action="confirm">Call now</button>
           <button class="ghost" data-card-action="simulate">Try a simulation</button>
           <button class="ghost" data-card-action="edit">Edit</button>
-          <button class="ghost subtle" data-card-action="cancel">Not now</button>
-        </div>
-        <div class="bcard-edit hidden">
+        </div>`
+      : '';
+  const callActions =
+    (st === 'confirmed' || st === 'simulated') && card.callId
+      ? `<div class="bcard-actions"><button class="ghost" data-card-action="view-call" data-call-id="${esc(card.callId)}">Open call &amp; report →</button></div>`
+      : '';
+  const edit =
+    st === 'pending'
+      ? `<div class="bcard-edit hidden">
           <div class="two">
             <div><label>Who to call</label><input data-f="callee" value="${esc(b.callee || '')}" /></div>
             <div><label>Phone number (with country code)</label><input data-f="to" value="${esc(b.to || '')}" placeholder="+1 …" /></div>
@@ -913,35 +931,34 @@ function briefCardHtml(card) {
           <div class="bcard-actions"><button class="primary" data-card-action="save-edit">Save changes</button></div>
         </div>`
       : '';
-  const callActions =
-    (st === 'confirmed' || st === 'simulated') && card.callId
-      ? `<div class="bcard-actions"><button class="ghost" data-card-action="view-call" data-call-id="${esc(card.callId)}">Open call &amp; report →</button></div>`
-      : '';
   return `<div class="bcard ${esc(st)}" data-card="brief">
     <div class="bcard-say">
-      <img class="milo-bust sm" src="img/milo/${st === 'cancelled' ? 'face-neutral' : 'face-smile'}.webp" alt="" />
-      <span>${st === 'pending' ? "Here's what I'll say. Nothing goes out until you say yes." : st === 'cancelled' ? 'No problem — nothing was dialed.' : st === 'simulated' ? "Here's the plan — practicing on the simulated line." : "Here's the plan — dialing now."}</span>
+      <img class="milo-bust head" src="img/milo/${st === 'cancelled' ? 'face-neutral' : 'face-smile'}.webp" alt="" />
+      <span>${say}</span>
     </div>
-    <div class="bcard-head">
-      ${miloAvatar('brief-av', 'smile')}
-      <div class="bcard-who">
-        <div class="brief-callee">${esc(b.callee || 'Call')}</div>
-        <div class="brief-num">${b.to ? esc(prettyPhone(b.to)) : '<span class="warn">no number yet — edit to add one</span>'}${b.language && b.language !== 'en-US' ? ` · <span class="lang-tag">${esc(b.languageName || b.language)}</span>` : ''}</div>
-      </div>
+    <div class="bcard-to">
+      <span class="k">To</span>
+      <b>${esc(b.callee || 'Call')}</b>
+      <span class="brief-num">· ${b.to ? esc(prettyPhone(b.to)) : '<span class="warn">no number yet — edit to add one</span>'}${b.language && b.language !== 'en-US' ? ` · <span class="lang-tag">${esc(b.languageName || b.language)}</span>` : ''}</span>
       <span class="bcard-state ${esc(st)}">${esc(badge)}</span>
     </div>
-    <div class="brief-section"><h4>Why</h4><p>${esc(b.purpose || '')}</p></div>
-    <div class="brief-section"><h4>Goal — what done looks like</h4><p>${esc(b.goal || '')}</p></div>
-    ${b.mustAsk?.length ? `<div class="brief-section"><h4>It will get these before hanging up</h4><ul>${b.mustAsk.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
-    <div class="brief-section"><h4>It may share — only this</h4>
+    <div class="bcard-goal"><span class="k">Goal</span><span class="goal-1" title="${esc(b.goal || '')}">${esc(b.goal || b.purpose || '')}</span></div>
+    <div class="brief-section compact"><h4>May share — only this</h4>
       <div class="say-list">${approved || '<span class="muted">Nothing personal — it will only say why it is calling.</span>'}</div>
     </div>
-    <div class="brief-section"><h4>It will never share</h4>
-      <div class="wont">${(b.neverShare || []).map((x) => `<span>${esc(x)}</span>`).join('') || '<span class="muted">—</span>'}</div>
+    <div class="brief-section compact"><h4>Never share</h4>
+      <div class="wont">${never.map((x) => `<span>${esc(x)}</span>`).join('') || '<span class="muted">—</span>'}</div>
     </div>
-    ${b.opening ? `<div class="brief-section"><h4>When a person answers, it opens with</h4><div class="opening">“${esc(b.opening)}”</div></div>` : ''}
-    ${b.notes ? `<div class="brief-section"><h4>Notes</h4><p class="muted">${esc(b.notes)}</p></div>` : ''}
     ${actions}${callActions}
+    <details class="bcard-more">
+      <summary>More details</summary>
+      <div class="brief-section"><h4>Why</h4><p>${esc(b.purpose || '')}</p></div>
+      ${b.mustAsk?.length ? `<div class="brief-section"><h4>It will get these before hanging up</h4><ul>${b.mustAsk.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
+      ${b.opening ? `<div class="brief-section"><h4>When a person answers, it opens with</h4><div class="opening">“${esc(b.opening)}”</div></div>` : ''}
+      ${b.notes ? `<div class="brief-section"><h4>Notes</h4><p class="muted">${esc(b.notes)}</p></div>` : ''}
+      ${edit}
+      ${st === 'pending' ? `<div class="bcard-actions"><button class="ghost subtle" data-card-action="cancel">Not now</button></div>` : ''}
+    </details>
   </div>`;
 }
 
@@ -956,7 +973,11 @@ document.addEventListener('click', (e) => {
   const action = btn.dataset.cardAction;
   const cardEl = btn.closest('.bcard');
   if (action === 'edit') {
-    cardEl.querySelector('.bcard-edit')?.classList.toggle('hidden');
+    const more = cardEl.querySelector('.bcard-more');
+    if (more) more.open = true;
+    const ed = cardEl.querySelector('.bcard-edit');
+    ed?.classList.toggle('hidden');
+    if (ed && !ed.classList.contains('hidden')) ed.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     return;
   }
   if (action === 'save-edit') {
@@ -1015,6 +1036,7 @@ function showPanel() {
 }
 
 function hidePanel(silent = false) {
+  if (document.title.startsWith('On a call')) document.title = "Call 4 Me — the calls you'd rather not make, made for you";
   state.panel.open = false;
   closePanelStream();
   $('app-panel').classList.add('hidden');
@@ -1112,6 +1134,9 @@ async function loadPanelCall(callId) {
     el.textContent = txt;
     const st = $('milo-live-state');
     if (st && /^On hold/.test(st.textContent || '')) st.textContent = `On hold ${txt}`;
+    if (st && /^Talking to/.test(st.textContent || '') && !r.endedAt) {
+      /* keep the name line as is */
+    }
   }, 1000);
 }
 
@@ -1140,9 +1165,6 @@ function reportCardHtml(r) {
   if (!rep) {
     return `<div class="report-card"><div class="muted">Writing your report…</div></div>`;
   }
-  const refs = (rep.referenceNumbers || [])
-    .map((x) => `<div class="ref"><div class="ref-label">${esc(x.label)}</div><div class="ref-value">${esc(x.value)}</div></div>`)
-    .join('');
   const done = rep.outcome === 'done';
   const face = done ? 'face-smile.webp' : rep.outcome === 'no_answer' ? 'face-worried.webp' : 'face-neutral.webp';
   const miloLine = done
@@ -1150,44 +1172,55 @@ function reportCardHtml(r) {
     : rep.outcome === 'no_answer'
       ? "They didn't pick up. That's on them, not you. Want me to try again later?"
       : "I did what I could. Here's where it stands.";
-  const ticks = (rep.referenceNumbers || []).map((x) => `<span class="tick">✓ ${esc(x.label)} <b>${esc(x.value)}</b></span>`).join('');
-  const oneLeft = rep.needsYou?.length || (rep.nextSteps || []).length ? "One small thing left for you, whenever you're ready." : '';
-  const won = done && /credit|refund|\$/i.test(rep.headline || rep.summary || '');
+  const results = rep.results?.length ? rep.results : (rep.referenceNumbers || []).map((x) => `${x.label}: ${x.value}`);
+  const refVal = rep.referenceNumbers?.[0]?.value || '';
+  const loot = results
+    .map((x) => {
+      const copyable = refVal && x.includes(refVal);
+      return `<li class="loot-row"><span class="loot-tick">✓</span><span class="loot-text">${esc(x)}</span>${copyable ? `<button class="copy-btn" data-copy="${esc(refVal)}" title="Copy">Copy</button>` : ''}</li>`;
+    })
+    .join('');
+  const forYou = rep.needsYou?.[0] || rep.nextSteps?.[0] || '';
+  const won = results.some((x) => /credit|refund|\$/i.test(x)) || /credit|refund|\$/i.test(rep.headline || '');
+  const refs = (rep.referenceNumbers || [])
+    .map((x) => `<div class="ref"><div class="ref-label">${esc(x.label)}</div><div class="ref-value">${esc(x.value)}</div></div>`)
+    .join('');
   return `<div class="report-card">
+    ${done && won ? `<div class="loot-banner"><img src="img/milo/dragon-coins.webp" alt="" /></div>` : ''}
     <div class="report-milo">
       <img class="milo-bust" src="img/milo/${face}" alt="" />
-      <div class="report-milo-text">
-        <div class="report-milo-line">${esc(miloLine)}</div>
-        ${ticks ? `<div class="ticks">${ticks}</div>` : ''}
-        ${oneLeft ? `<div class="milo-left">${esc(oneLeft)}</div>` : ''}
-      </div>
-      ${won ? `<img class="dragon-coins" src="img/milo/dragon-coins.webp" alt="" />` : ''}
+      <div class="report-milo-line">${esc(miloLine)}</div>
     </div>
-    <span class="outcome ${esc(rep.outcome)}">${esc(outcomeLabel(rep.outcome))}</span>
-    <div class="report-headline">${esc(rep.headline)}</div>
-    <p class="report-summary">${esc(rep.summary)}</p>
-    ${refs ? `<div class="refs">${refs}</div>` : ''}
-    <div class="report-grid">
-      <div class="panel">
-        <h4>What you need to do next</h4>
-        ${rep.nextSteps?.length ? `<ul>${rep.nextSteps.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : `<div class="muted">Nothing — this one is done.</div>`}
+    ${loot ? `<ul class="loot">${loot}</ul>` : ''}
+    ${forYou ? `<div class="for-you"><div class="for-you-label">For you</div><div>${esc(forYou)}</div></div>` : ''}
+    <details class="what-happened">
+      <summary>What happened</summary>
+      <span class="outcome ${esc(rep.outcome)}">${esc(outcomeLabel(rep.outcome))}</span>
+      <div class="report-headline">${esc(rep.headline)}</div>
+      <p class="report-summary">${esc(rep.summary)}</p>
+      ${refs ? `<div class="refs">${refs}</div>` : ''}
+      <div class="report-grid">
+        <div class="panel">
+          <h4>What you need to do next</h4>
+          ${rep.nextSteps?.length ? `<ul>${rep.nextSteps.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : `<div class="muted">Nothing — this one is done.</div>`}
+        </div>
+        <div class="panel ${rep.needsYou?.length ? 'needs' : ''}">
+          <h4>${rep.needsYou?.length ? 'They asked for something you didn’t approve' : 'Anything that needs you'}</h4>
+          ${rep.needsYou?.length ? `<ul>${rep.needsYou.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : `<div class="muted">Nothing was asked that the assistant couldn’t handle.</div>`}
+        </div>
       </div>
-      <div class="panel ${rep.needsYou?.length ? 'needs' : ''}">
-        <h4>${rep.needsYou?.length ? 'They asked for something you didn’t approve' : 'Anything that needs you'}</h4>
-        ${rep.needsYou?.length ? `<ul>${rep.needsYou.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : `<div class="muted">Nothing was asked that the assistant couldn’t handle.</div>`}
+      <div class="report-meta">
+        ${rep.whoSpoke ? `<span>Spoke with: <b>${esc(rep.whoSpoke)}</b></span>` : ''}
+        <span>Length: <b>${fmtTime(r.durationSec || 0)}</b></span>
+        <span>Called: <b>${esc(prettyPhone(r.to))}</b>${b.callee ? ` (${esc(b.callee)})` : ''}</span>
+        <span>When: <b>${esc(when(r.createdAt))}</b></span>
+        ${r.simulate ? `<span><b>Practice call</b> — no real phone line</span>` : ''}
+        ${r.flags?.length ? `<span>Flagged live: <b>${esc(r.flags.join(' · '))}</b></span>` : ''}
       </div>
-    </div>
-    <div class="report-meta">
-      ${rep.whoSpoke ? `<span>Spoke with: <b>${esc(rep.whoSpoke)}</b></span>` : ''}
-      <span>Length: <b>${fmtTime(r.durationSec || 0)}</b></span>
-      <span>Called: <b>${esc(prettyPhone(r.to))}</b>${b.callee ? ` (${esc(b.callee)})` : ''}</span>
-      <span>When: <b>${esc(when(r.createdAt))}</b></span>
-      ${r.simulate ? `<span><b>Simulated call</b> — no real phone line</span>` : ''}
-      ${r.flags?.length ? `<span>Flagged live: <b>${esc(r.flags.join(' · '))}</b></span>` : ''}
-    </div>
-    <details class="transcript-box">
-      <summary>Full transcript (${(r.transcript || []).length} lines)</summary>
-      <div class="transcript">${transcriptHtml(r)}</div>
+      <details class="transcript-box">
+        <summary>Full transcript (${(r.transcript || []).length} lines)</summary>
+        <div class="transcript">${transcriptHtml(r)}</div>
+      </details>
     </details>
   </div>`;
 }
@@ -1225,6 +1258,7 @@ function renderPanel() {
   $('panel-title').textContent = ready ? 'Call report' : ended ? 'Call ended' : r.simulate ? 'Simulated call' : 'Live call';
   const body = $('panel-body');
   if (ready) {
+    document.title = 'Call report · Call 4 Me';
     body.innerHTML = reportCardHtml(r);
     body.scrollTop = 0;
     return;
@@ -1237,26 +1271,21 @@ function renderPanel() {
   const nearBottom = body.scrollHeight - body.scrollTop - body.clientHeight < 120;
   const ml = miloLive(r, ended, waiting);
   const face = { neutral: 'face-neutral.webp', smile: 'face-smile.webp', worried: 'face-worried.webp' }[ml.mood];
+  document.title = ended ? 'Call report · Call 4 Me' : 'On a call… · Call 4 Me';
   body.innerHTML = `<div class="plive">
-    <div class="plive-milo ${esc(ml.mood)}">
+    <div class="plive-top ${esc(ml.mood)}">
       <div class="milo-walk ${ml.walk}"></div>
-      <div class="plive-milo-text">
+      <div class="plive-main">
+        <div class="live-status"><span class="dot ${ended ? 'ended' : waiting ? 'waiting' : ''}"></span><span id="milo-live-state">${esc(ml.state)}</span></div>
         <div class="milo-live-line">${esc(ml.line)}</div>
-        <div class="milo-live-state"><span class="dot ${ended ? 'ended' : waiting ? 'waiting' : ''}"></span><span id="milo-live-state">${esc(ml.state)}</span><span class="muted">· ${r.simulate ? 'practice line' : esc(prettyPhone(r.to))}</span></div>
       </div>
       <div class="timer" id="panel-timer">${fmtTime(r.endedAt ? r.durationSec : (Date.now() - Date.parse(r.answeredAt || r.createdAt)) / 1000)}</div>
       ${ended ? '' : `<button class="danger sm" id="panel-hangup">End call</button>`}
     </div>
-    ${
-      waiting
-        ? `<div class="hold-banner"><span class="eq"><i></i><i></i><i></i></span><span>Waiting on the line — the assistant stays quiet until someone speaks.</span></div>`
-        : ''
-    }
-    <div class="goal-line"><span class="goal-label">Goal</span><span>${esc(b.goal || b.purpose || '')}</span></div>
     <div class="transcript" id="panel-transcript">${
       items.length ? transcriptHtml(r) : `<div class="muted" style="text-align:center;margin:auto">${r.status === 'dialing' || r.status === 'ringing' ? 'Waiting for someone to pick up…' : 'Listening…'}</div>`
     }</div>
-    <div class="live-foot muted">${r.simulate ? 'Simulated call — no real phone line, no cost. Same assistant, same menu, hold and rep.' : 'Live transcript · the assistant introduces itself as an AI calling on your behalf · call is transcribed for your report'}</div>
+    <div class="live-foot muted">${r.simulate ? 'Practice call — no real phone line, no cost.' : 'Live transcript · Milo says it is an AI calling on your behalf · transcribed for your report'}</div>
   </div>`;
   if (nearBottom) {
     const tr = $('panel-transcript');
@@ -1465,6 +1494,27 @@ function miloGreeting() {
     sub.textContent = 'Anything weighing on you today?';
   }
 }
+const MILO_TIME_LINES = {
+  morning: ['Morning. Coffee first, calls second?', "Morning. What's on your plate today?"],
+  afternoon: ['Afternoon. Want to clear one call off the list?', 'Good afternoon. Anything weighing on you?'],
+  evening: ['Evening. Anything I can take off your plate?', "Long day? Let's make one call easier."],
+  night: ['Still up? I can take that call off your plate tomorrow.', "Late night. Tell me what's on your mind — I'll call in the morning."],
+};
+function timeOfDay() {
+  const h = new Date().getHours();
+  return h < 5 ? 'night' : h < 12 ? 'morning' : h < 18 ? 'afternoon' : h < 22 ? 'evening' : 'night';
+}
+function miloIdleLoop() {
+  const delay = 20000 + Math.random() * 20000;
+  setTimeout(() => {
+    const chibi = document.querySelector('#milo-hello .flora-hero');
+    if (chibi && !document.hidden && !document.getElementById('view-home').classList.contains('hidden')) {
+      chibi.classList.add('hop');
+      setTimeout(() => chibi.classList.remove('hop'), 900);
+    }
+    miloIdleLoop();
+  }, delay);
+}
 let toastTimer = null;
 function miloSays(text) {
   const t = $('milo-toast');
@@ -1476,9 +1526,37 @@ function miloSays(text) {
 }
 let lineIdx = 0;
 $('milo-hello')?.addEventListener('click', () => {
-  miloSays(MILO_LINES[lineIdx++ % MILO_LINES.length]);
+  const pool = lineIdx % 2 === 0 ? MILO_LINES : MILO_TIME_LINES[timeOfDay()];
+  miloSays(pool[Math.floor(lineIdx / 2) % pool.length]);
+  lineIdx++;
 });
 miloGreeting();
+miloIdleLoop();
+
+// Copy buttons (ticket numbers on the report)
+document.addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-copy]');
+  if (!btn) return;
+  const val = btn.dataset.copy;
+  btn.textContent = 'Copied ✓';
+  btn.classList.add('copied');
+  miloSays(`Copied ${val}.`);
+  setTimeout(() => {
+    btn.textContent = 'Copy';
+    btn.classList.remove('copied');
+  }, 1800);
+  try {
+    if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(val);
+    else throw new Error('no clipboard');
+  } catch {
+    const ta = document.createElement('textarea');
+    ta.value = val;
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); } catch {}
+    ta.remove();
+  }
+});
 
 renderQuickPrompts();
 router();

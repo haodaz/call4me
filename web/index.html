@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="icon" type="image/png" href="img/favicon.png" />
-  <link rel="stylesheet" href="styles.css?v=19" />
+  <link rel="stylesheet" href="styles.css?v=22" />
 </head>
 <body>
   <!-- Mobile top bar (narrow screens) ------------------------------------- -->
@@ -103,19 +103,16 @@
           <div class="hero3">
             <div class="hero3-copy">
               <h1>The calls you'd rather not make — <em>handled.</em></h1>
-              <p class="lede3">Tell Milo what you need. He plans the call, makes it, and reports back.</p>
+              <p class="lede3">Tell Milo what you need. Milo plans the call, makes it, and reports back.</p>
               <a class="primary big" href="#/app">Open Call 4 Me →</a>
             </div>
             <div class="hero3-milo">
-              <video class="milo-idle" autoplay muted loop playsinline poster="img/milo/chibi.webp">
-                <source src="img/milo/idle.webm" type="video/webm" />
-                <img src="img/milo/chibi.webp" alt="Milo, a little golden dragon" />
-              </video>
+              <img class="milo-idle" src="img/milo/chibi.webp" alt="Milo, a little golden dragon" />
               <div class="milo-say">I'll make that call for you.</div>
             </div>
           </div>
 
-        <div class="marquee" aria-hidden="true">
+        <div class="marquee marquee-light" aria-hidden="true">
           <div class="marquee-track">
             <span>Press 1 for billing</span><i>✦</i><span>Hold music, handled</span><i>✦</i><span>Late fee? Let's ask.</span><i>✦</i><span>Cancel my gym</span><i>✦</i><span>Refund for the outage</span><i>✦</i><span>Book the technician</span><i>✦</i><span>Chase the refund</span><i>✦</i><span>Confirm the appointment</span><i>✦</i>
             <span>Press 1 for billing</span><i>✦</i><span>Hold music, handled</span><i>✦</i><span>Late fee? Let's ask.</span><i>✦</i><span>Cancel my gym</span><i>✦</i><span>Refund for the outage</span><i>✦</i><span>Book the technician</span><i>✦</i><span>Chase the refund</span><i>✦</i><span>Confirm the appointment</span><i>✦</i>
@@ -190,7 +187,6 @@
           <div class="milo-hello" id="milo-hello" title="Say hi to Milo">
             <img class="flora-hero" src="img/milo/chibi.webp" alt="Milo, a little golden dragon" />
             <div class="hello-bubble">
-              <img class="hello-face" src="img/milo/px-smile.webp" alt="" />
               <div>
                 <b id="milo-hello-line">Hi, I'm Milo.</b>
                 <span id="milo-hello-sub">Which call can I take off your plate?</span>
@@ -267,14 +263,15 @@
       <section id="view-history" class="view hidden">
         <div class="page-head">
           <div class="eyebrow">Call history</div>
-          <h1>Every call, with its report</h1>
-          <p class="lede-sm">Each call Call 4 Me has made for you — what came of it, the reference numbers, and the full conversation.</p>
+          <h1>Your call quest log</h1>
+          <p class="lede-sm">Every call Milo has made for you — what came of it, and the full story.</p>
         </div>
         <div id="history-list"></div>
       </section>
 
       <!-- Settings ---------------------------------------------------------- -->
       <section id="view-settings" class="view hidden">
+        <img class="milo-peek" src="img/milo/chibi.webp" alt="" aria-hidden="true" />
         <div class="page-head">
           <div class="eyebrow">Settings</div>
           <h1>Connect your phone service</h1>
@@ -347,10 +344,13 @@
 
       <!-- About you (what the assistant remembers) -------------------------- -->
       <section id="view-profile" class="view hidden">
-        <div class="page-head">
-          <div class="eyebrow">About you</div>
-          <h1>What Call 4 Me remembers about you</h1>
-          <p class="lede-sm">So you don't have to repeat yourself, and so it can suggest the next calls worth making. It is kept on this computer only, and you can remove anything here.</p>
+        <div class="page-head notebook-head">
+          <img class="milo-bust" src="img/milo/face-smile.webp" alt="" />
+          <div>
+            <div class="eyebrow">Milo's notebook</div>
+            <h1>What I remember about you</h1>
+            <p class="lede-sm">So you never have to repeat yourself. Kept on this computer only — remove anything you like.</p>
+          </div>
         </div>
         <div class="profile-actions">
           <button id="btn-ask-today" class="primary">What should I take care of today? →</button>
@@ -409,6 +409,6 @@
     </main>
   </div>
 
-  <script src="app.js?v=19" type="module"></script>
+  <script src="app.js?v=21" type="module"></script>
 </body>
 </html>

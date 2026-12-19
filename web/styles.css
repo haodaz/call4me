@@ -963,3 +963,101 @@ h1, h2, h3, .brand-name, .brief-callee, .report-headline, .chat-empty h2, .page-
   .hello-bubble::before { left: 50%; top: -8px; margin-left: -7px; transform: rotate(135deg); }
   .hello-bubble { text-align: left; }
 }
+
+/* ====================================================================== */
+/* Design feedback round 1                                                 */
+/* ====================================================================== */
+
+/* light ticker (no dark band, no tilt) */
+.marquee-light { background: #fffaf0; color: var(--ink); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); margin: 36px -36px 0; }
+.marquee-light .marquee-track { font-weight: 600; font-size: 14px; }
+.marquee-light .marquee-track i { color: var(--accent); }
+.hero3-milo .milo-idle { animation: flora-bob 4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .hero3-milo .milo-idle { animation: none; } }
+
+/* Milo idle hop (every 20–40 s) */
+@keyframes milo-hop { 0%, 100% { transform: translateY(0) scale(1); } 30% { transform: translateY(-9px) scale(1.03, .97); } 60% { transform: translateY(0) scale(.98, 1.02); } }
+.milo-hello .flora-hero.hop, .milo-hello .flora-hero.hop { animation: milo-hop .8s ease; }
+
+/* plan card: compact quest card */
+.bcard { padding: 16px 18px; }
+.bcard-say { margin-bottom: 10px; }
+.milo-bust.head { width: 40px; height: 40px; }
+.bcard-to { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; padding-bottom: 10px; border-bottom: 1px dashed var(--line); }
+.bcard-to b { font-family: var(--font-display); font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
+.bcard-to .brief-num { color: var(--muted); font-size: 13.5px; }
+.bcard-to .bcard-state { margin-left: auto; }
+.bcard-goal { display: flex; align-items: baseline; gap: 8px; padding: 10px 0 2px; font-size: 14.5px; }
+.k { font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); flex: none; }
+.goal-1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
+.brief-section.compact { margin-top: 10px; }
+.brief-section.compact h4 { margin: 0 0 5px; }
+.bcard-more { margin-top: 10px; border-top: 1px dashed var(--line); padding-top: 8px; }
+.bcard-more > summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--muted); list-style: none; display: inline-flex; align-items: center; gap: 5px; }
+.bcard-more > summary::-webkit-details-marker { display: none; }
+.bcard-more > summary::before { content: '▸'; font-size: 11px; transition: transform .15s ease; }
+.bcard-more[open] > summary::before { transform: rotate(90deg); }
+.bcard-more .bcard-actions { border-top: none; }
+
+/* live call panel: one clean header row */
+.plive-top { display: flex; display: flex; align-items: center; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.plive-main { flex: 1; min-width: 0; }
+.plive-top .milo-walk { width: 48px; height: 39px; background-size: 384px 39px; }
+.plive-top .milo-walk.run { animation: milo-run-48 .66s steps(6) infinite; }
+.plive-top .milo-walk.idle { animation: milo-idle-48 2.8s steps(2) infinite; }
+@keyframes milo-run-48 { from { background-position: -96px 0; } to { background-position: -384px 0; } }
+@keyframes milo-idle-48 { from { background-position: 0 0; } to { background-position: -96px 0; } }
+.plive-top.worried .milo-walk { animation: none; background-position: -96px 0; }
+.live-status { display: flex; align-items: center; gap: 7px; font-family: var(--font-display); font-weight: 700; font-size: 18px; letter-spacing: -.015em; line-height: 1.15; }
+.live-status .dot { width: 8px; height: 8px; animation: none; box-shadow: none; background: var(--accent); }
+.live-status .dot.waiting { background: var(--amber); }
+.live-status .dot.ended { background: #b9b2a6; }
+.milo-live-line { font-size: 13px; color: var(--muted); margin-top: 2px; line-height: 1.35; }
+.plive-top .timer { font-variant-numeric: tabular-nums; font-weight: 600; font-size: 15px; }
+.plive .transcript { padding-top: 12px; }
+
+/* report: loot banner, loot rows, copy, collapsed story */
+.loot-banner { margin: -4px -4px 12px; border-radius: 16px; background: linear-gradient(180deg, #FFF7E3 0%, #FFFDF8 100%); display: flex; justify-content: center; overflow: hidden; }
+.loot-banner img { width: 100%; max-width: 420px; height: 150px; object-fit: contain; display: block; }
+.report-milo { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.report-milo-line { font-family: var(--font-display); font-weight: 700; font-size: 22px; letter-spacing: -.02em; line-height: 1.15; }
+.loot { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; }
+.loot-row { display: flex; align-items: center; gap: 10px; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 9px 12px; font-size: 15px; font-weight: 500; }
+.loot-tick { width: 22px; height: 22px; border-radius: 50%; background: var(--green-soft); color: var(--green); display: grid; place-items: center; font-size: 13px; font-weight: 700; flex: none; }
+.loot-text { flex: 1; min-width: 0; }
+.copy-btn { border: 1px solid var(--line); background: #fff; border-radius: var(--r-pill); padding: 4px 12px; font-size: 12.5px; font-weight: 600; color: var(--ink); transition: background .15s ease; }
+.copy-btn:hover { background: #fbf9f4; }
+.copy-btn.copied { background: var(--green-soft); color: var(--green); border-color: transparent; }
+.for-you { background: var(--amber-soft); border-radius: 12px; padding: 10px 13px; font-size: 14px; line-height: 1.45; margin-bottom: 12px; }
+.for-you-label { font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--amber); margin-bottom: 2px; }
+.what-happened { border-top: 1px dashed var(--line); padding-top: 10px; }
+.what-happened > summary { cursor: pointer; font-size: 13.5px; font-weight: 600; color: var(--muted); list-style: none; display: inline-flex; align-items: center; gap: 5px; }
+.what-happened > summary::-webkit-details-marker { display: none; }
+.what-happened > summary::before { content: '▸'; font-size: 11px; transition: transform .15s ease; }
+.what-happened[open] > summary::before { transform: rotate(90deg); }
+.what-happened[open] > summary { margin-bottom: 10px; }
+.what-happened .outcome { display: inline-block; margin-bottom: 8px; }
+.panel-body .loot-banner img { height: 110px; }
+.panel-body .report-milo-line { font-size: 19px; }
+.panel-body .milo-bust { width: 44px; height: 44px; }
+
+/* quest log */
+.quest-item .quest-face { width: 34px; height: 34px; border-radius: 10px; flex: none; }
+.quest-item .badge { transform: rotate(-2deg); }
+.quest-item .r-title { font-weight: 600; }
+
+/* Milo's notebook (About you) */
+.notebook-head { display: flex; align-items: center; gap: 16px; }
+.notebook-head .milo-bust { width: 68px; height: 68px; }
+.notebook-head h1 { margin-bottom: 6px; }
+.profile-card { background: linear-gradient(180deg, #FFFDF8 0%, #fff 60%); }
+
+/* Settings: Milo peeking over the top card */
+#view-settings { position: relative; }
+.milo-peek { position: absolute; right: 26px; top: -6px; height: 118px; width: auto; transform: rotate(8deg); pointer-events: none; filter: drop-shadow(0 6px 10px rgba(60, 40, 20, .14)); }
+@media (max-width: 720px) {
+  .milo-peek { height: 84px; right: 8px; top: -4px; }
+  .notebook-head { flex-direction: column; align-items: flex-start; gap: 10px; }
+  .bcard-to b { font-size: 16px; }
+}
+.marquee.marquee-light, .marquee { transform: none !important; }

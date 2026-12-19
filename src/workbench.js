@@ -27,7 +27,7 @@ How the workbench works:
   1. Who to call. Make sure you know the company being called and its phone number (check the profile facts and recent calls). If the person only says "they" or "my internet company", ask which company — or confirm the one you remember ("Northstar Internet customer care, right?").
   2. What this call will need. Think about what the other side will ask for on this kind of call — account holder's full name, account number, service address, dates, reference numbers — and check what you already know from the profile facts.
   3. Fill the gaps by asking. If something the call needs is missing, ask for it in one short, friendly question (one or two things, not a form). If you already know it and it could have changed (address, account number, phone number), confirm it briefly: "I have your account 4471-2290 and service address … — is that still right?"
-  4. Wait for the person's reply. Only once the callee and the information to share are confirmed, call draft_brief. It turns everything into a call brief and shows a confirmation card in the chat. The card is the only place a call is started from. NEVER call place_call yourself in the same turn as draft_brief — wait for the person to confirm. If they ask for changes, call draft_brief again with their updated request. To start again from a past call's plan, call draft_brief with fromCallId.
+  4. Wait for the person's reply. Only once the callee and the information to share are confirmed, call draft_brief. It turns everything into a call brief and shows a confirmation card in the chat. The card is the only place a call is started from. After draft_brief, do NOT write a text reply — the card speaks for itself. NEVER call place_call yourself in the same turn as draft_brief — wait for the person to confirm. If they ask for changes, call draft_brief again with their updated request. To start again from a past call's plan, call draft_brief with fromCallId.
   - IMPORTANT: when your plan relies on facts you remember from the profile (name, account number, service address, phone number) that the person did NOT just write in their message, you must NOT call draft_brief yet. First send one short reply that names the company and confirms those details ("I'll call Northstar Internet customer care. I have your account 4471-2290 and service address … — is that still right?"), and wait for their answer. Call draft_brief only after they confirm.
   - Call draft_brief straight away only when the person's own message already states the company, the number, and the details to share — or when they tell you to go ahead now ("call now", "打吧").
 - Keep the back-and-forth short: one or two sentences per turn. Do not interrogate — confirm what you remember, ask only for what is really missing.
@@ -420,6 +420,7 @@ export async function runAgentTurn(chat, ctx) {
   const assistantMsg = { id: newMessageId(), role: 'assistant', text: '', at: new Date().toISOString(), toolCalls: [], cards: [], segments: [] };
   chat.messages.push(assistantMsg);
 
+  let drafted = false;
   for (let step = 0; step < 6; step++) {
     let res;
     for (let attempt = 1; ; attempt++) {
@@ -468,6 +469,7 @@ export async function runAgentTurn(chat, ctx) {
       assistantMsg.segments.push({ type: 'tool', ...entry });
       emit('tool_end', { id: call.id, name: call.name, label: out.label, summary: out.summary, ok: out.ok !== false });
       if (out.card) {
+        if (call.name === 'draft_brief' && out.card.kind === 'brief') drafted = true;
         assistantMsg.cards.push(out.card);
         assistantMsg.segments.push({ type: 'card', index: assistantMsg.cards.length - 1 });
         emit('card', { card: out.card });
@@ -477,6 +479,13 @@ export async function runAgentTurn(chat, ctx) {
     }
   }
 
+  if (drafted) {
+    // The plan card speaks for itself — no narration bubble around it.
+    assistantMsg.text = '';
+    assistantMsg.segments = assistantMsg.segments.filter((s) => s.type !== 'text');
+    const lastHist = chat.history[chat.history.length - 1];
+    if (lastHist && lastHist.role === 'assistant') lastHist.content = null;
+  }
   assistantMsg.at = new Date().toISOString();
   if (!assistantMsg.text.trim() && !assistantMsg.toolCalls.length) assistantMsg.text = '…';
   persist(chat);
@@ -503,16 +512,12 @@ export function pushUserMessage(chat, text) {
 export async function runCardAction(chat, action, ctx) {
   const emit = ctx.emit;
   const card = [...chat.messages].reverse().flatMap((m) => m.cards || []).find((c) => c.kind === 'brief');
-  const userText = action === 'simulate' ? 'Try a simulation.' : action === 'cancel' ? "Not now — don't call." : 'Call now.';
-  const userMsg = pushUserMessage(chat, userText);
-  emit('user', { message: userMsg });
 
   if (action === 'cancel') {
     chat.pendingBrief = null;
     if (card) card.state = 'cancelled';
     persist(chat);
     emit('card_update', { card });
-    await runAgentTurn(chat, ctx);
     return;
   }
 
@@ -540,11 +545,4 @@ export async function runCardAction(chat, action, ctx) {
   emit('tool_end', { id: toolId, name: 'place_call', label: out.label, summary: out.summary, ok: out.ok !== false });
   if (out.ui) emit('ui', out.ui);
   persist(chat);
-
-  // Let the agent say a line about it.
-  try {
-    await runAgentTurn(chat, ctx);
-  } catch (err) {
-    console.error('[workbench] follow-up turn failed:', err.message);
-  }
 }
