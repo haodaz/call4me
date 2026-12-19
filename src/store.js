@@ -80,8 +80,35 @@ export function listCalls() {
   return out.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)).slice(0, 100);
 }
 
+// Seconds Milo sat on hold: from "please hold" to the moment a person picked up.
+function holdSeconds(rec) {
+  const t = rec.transcript || [];
+  const start = t.find((m) => m.role === 'other' && /please hold|hold while|continue to hold|on hold/i.test(m.text || ''));
+  if (!start) return 0;
+  const s = Date.parse(start.at);
+  const end = t.find((m) => m.role === 'other' && Date.parse(m.at) > s && /thank you for holding|this is [A-Z][a-z]+|how can i help/i.test(m.text || ''));
+  const e = end ? Date.parse(end.at) : s;
+  return Math.max(0, Math.round((e - s) / 1000));
+}
+// Money Milo won back (credits / refunds) as a number of dollars.
+function wonBack(rec) {
+  const rep = rec.report || {};
+  if (rep.outcome !== 'done' && rep.outcome !== 'partial') return 0;
+  const lines = [...(rep.results || []), rep.headline || ''];
+  for (const l of lines) {
+    if (!/credit|refund|waive|back/i.test(l)) continue;
+    const m = /\$\s?(\d+(?:\.\d{1,2})?)/.exec(l);
+    if (m) return Number(m[1]);
+  }
+  return 0;
+}
+
 function summary(rec) {
   return {
+    holdSec: holdSeconds(rec),
+    wonBack: wonBack(rec),
+    stars: rec.report ? ({ done: 3, partial: 2, not_done: 1, no_answer: 0 }[rec.report.outcome] ?? 1) : 0,
+    needsYou: (rec.report?.needsYou || []).length,
     id: rec.id,
     createdAt: rec.createdAt,
     to: rec.to,

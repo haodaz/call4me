@@ -288,6 +288,25 @@ function router() {
 }
 window.addEventListener('hashchange', router);
 
+// Milo's card in the sidebar + nav badges: little real numbers from calls and to-dos.
+async function loadStats() {
+  try {
+    const st = await (await fetch('/api/stats')).json();
+    state.stats = st;
+    const mins = Math.round((st.holdSec || 0) / 60);
+    const fill = $('milo-bar-fill');
+    const lab = $('milo-bar-label');
+    if (fill) fill.style.width = `${Math.min(100, st.holdSec ? Math.max(6, (st.holdSec / 3600) * 100) : 0)}%`;
+    if (lab) lab.textContent = st.holdSec ? `Hold music I sat through: ${mins || '<1'} min` : 'Ready when you are';
+    const bc = $('nav-badge-calls');
+    const bw = $('nav-badge-waiting');
+    if (bc) bc.textContent = st.calls ? String(st.calls) : '';
+    if (bw) bw.textContent = st.waiting ? String(st.waiting) : '';
+  } catch {}
+  return state.stats || {};
+}
+window.addEventListener('hashchange', loadStats);
+
 // ------------------------------------------------------------------- home --
 
 // New chat: a blank page to start one new call — small Milo, one line, one big input.
@@ -299,29 +318,18 @@ function showNewChat() {
   $('chat-title').textContent = 'New conversation';
   document.title = 'New conversation · Call 4 Me';
   $('chat-msgs').innerHTML = `<div class="newchat">
-      <img class="milo-free milo-newchat" src="img/milo/chibi.webp" alt="Milo, a little golden dragon" data-milo="emptyChat" />
-      <h2>Hi, I'm Milo.</h2>
-      <p class="muted">Tell me what's going on — I'll take care of the call.</p>
-      <div class="newchat-input">
-        <textarea id="newchat-input" rows="2" placeholder="Tell Milo what's going on…"></textarea>
-        <button id="newchat-send" class="send" title="Send" aria-label="Send">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
-        </button>
+      <div class="newchat-milo">
+        <span class="spark s1">✦</span><span class="spark s2">♥</span><span class="spark s3">✦</span><span class="spark s4">✧</span>
+        <img class="milo-free milo-newchat" src="img/milo/chibi.webp" alt="Milo, a little golden dragon" data-milo="emptyChat" data-milo-pop="below" />
       </div>
+      <h2>Hi, it's me, Milo.</h2>
+      <p class="muted">Tell me who to call and what you need. Nothing goes out until you say yes.</p>
       <div class="chips">${QUICK.map((q, i) => `<button class="chip" data-newchat-quick="${i}">${esc(q.label)}</button>`).join('')}</div>
     </div>`;
   wireMilo($('chat-msgs'));
-  $('newchat-send').addEventListener('click', () => {
-    const t = $('newchat-input').value.trim();
-    if (t) startChatWith(t);
-  });
-  $('newchat-input').addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      $('newchat-send').click();
-    }
-  });
-  $('newchat-input').focus();
+  setBusy(false);
+  $('chat-input').placeholder = 'Tell Milo what\'s going on…';
+  $('chat-input').focus();
 }
 
 async function startChatWith(text) {
@@ -363,11 +371,10 @@ document.addEventListener('click', (e) => {
   }
   const nq = e.target.closest('[data-newchat-quick]');
   if (nq) {
-    const inp = $('newchat-input');
-    if (inp) {
-      inp.value = QUICK[Number(nq.dataset.newchatQuick)].text;
-      inp.focus();
-    }
+    const inp = $('chat-input');
+    inp.value = QUICK[Number(nq.dataset.newchatQuick)].text;
+    autoGrow();
+    inp.focus();
     return;
   }
   const qc = e.target.closest('[data-quick]');
@@ -412,13 +419,25 @@ async function loadHome() {
   loadRailChats();
   let calls = [];
   let openFollowups = [];
+  let chats = [];
+  let stats = {};
   try {
-    const [cRes, pRes] = await Promise.all([fetch('/api/calls').then((r) => r.json()), fetch('/api/profile').then((r) => r.json())]);
+    const [cRes, pRes, chRes, sRes] = await Promise.all([
+      fetch('/api/calls').then((r) => r.json()),
+      fetch('/api/profile').then((r) => r.json()),
+      fetch('/api/chats').then((r) => r.json()),
+      fetch('/api/stats').then((r) => r.json()),
+    ]);
     calls = cRes.calls || [];
     openFollowups = pRes.openFollowups || [];
+    chats = chRes.chats || [];
+    stats = sRes || {};
   } catch {}
   renderHomeGreeting(openFollowups.length, calls.length);
-  renderDesk(openFollowups, calls);
+  renderToday(openFollowups, calls);
+  renderStats(stats);
+  renderCallCards($('home-cards'), calls.slice(0, 5), { empty: 'practice' });
+  renderConvs(chats);
   // After a call result is in: Milo hops once and says the success line.
   const last = calls[0];
   if (last && last.outcome === 'done' && !sessionStorage.getItem(`milo-done-${last.id}`)) {
@@ -430,57 +449,137 @@ async function loadHome() {
   }
 }
 
+function greetWord() {
+  return { morning: 'Good morning.', afternoon: 'Good afternoon.', evening: 'Good evening.', night: 'Still up?' }[timeOfDay()] || 'Hi.';
+}
+
 function renderHomeGreeting(waiting, callsN) {
+  const g = $('hero-greet');
+  if (g) g.textContent = greetWord();
   const line = $('milo-hello-line');
-  const sub = $('milo-hello-sub');
-  if (!line || !sub) return;
-  const word = { morning: 'Morning', afternoon: 'Afternoon', evening: 'Evening', night: 'Evening' }[timeOfDay()] || 'Hi';
-  if (waiting > 0) {
-    const nw = ['', 'One thing', 'Two things', 'Three things', 'Four things'][waiting] || `${waiting} things`;
-    line.textContent = `${word}. ${nw} for you.`;
-    sub.textContent = 'Want to take a look?';
-  } else if (callsN > 0) {
-    line.textContent = `${word}. All clear. Nothing waiting.`;
-    sub.textContent = '';
-  } else {
-    line.textContent = `${word}.`;
-    sub.textContent = 'Nothing on your plate.';
-  }
-  sub.style.display = sub.textContent ? '' : 'none';
+  if (!line) return;
+  const nw = ['', 'One thing is', 'Two things are', 'Three things are', 'Four things are'][waiting] || `${waiting} things are`;
+  line.textContent = waiting > 0 ? `“${nw} waiting on you. Want to look?”` : callsN > 0 ? '“All clear. Who should I call next?”' : "“Who's ruining your day? I'll call them.”";
 }
 
 function deskNextLine(text) {
-  if (/credit|refund|\$/i.test(text)) return 'Check if the $12 credit arrived? I can call.';
-  if (/technician|be home|visit|appointment/i.test(text)) return 'Confirm the technician is still coming? I can call.';
-  if (/bill/i.test(text)) return 'Check the next bill for me? I can call.';
-  return 'Take care of this for you? I can call.';
+  if (/credit|refund|\$/i.test(text)) return 'Milo can call Northstar to check the credit';
+  if (/technician|be home|visit|appointment/i.test(text)) return 'Milo can call to confirm the technician';
+  if (/bill/i.test(text)) return 'Milo can call about the bill';
+  return 'Milo can take care of this for you';
 }
 
-function renderDesk(openFollowups, calls) {
-  const desk = $('home-desk');
-  if (!desk) return;
-  let html = '';
-  if (openFollowups.length) {
-    html += `<section class="desk-card">
-      <div class="desk-title">Waiting on you</div>
-      ${openFollowups.slice(0, 3).map((f) => `<div class="desk-row"><span class="desk-text">${esc(maskPhones(f.text))}</span><button class="ghost sm" data-desk-done="${esc(f.id)}">Done</button></div>`).join('')}
-    </section>`;
-    const f = openFollowups[0];
-    html += `<section class="desk-card">
-      <div class="desk-title">Milo can do next</div>
-      <div class="desk-row"><span class="desk-text">${esc(deskNextLine(f.text))}</span><button class="primary sm" data-desk-ask="${esc(f.text)}">Ask Milo</button></div>
-    </section>`;
-  }
-  if (calls.length) {
-    html += `<section class="desk-card">
-      <div class="desk-title">Recent calls</div>
-      ${calls.slice(0, 3).map(callItem).join('')}
-    </section>`;
-  }
-  if (!html) html = `<div class="desk-empty-line"><img class="milo-bust xs" src="img/milo/px-smile.webp" alt="" /><span>Nothing on your plate. Nice.</span></div>`;
-  desk.innerHTML = html;
-  wireMilo(desk);
+function renderToday(openFollowups, calls) {
+  const box = $('today-card');
+  if (!box) return;
+  const n = openFollowups.length;
+  const big = n ? `${n} ${n === 1 ? 'thing' : 'things'} waiting` : 'All clear';
+  const first = n ? maskPhones(openFollowups[0].text) : calls.length ? 'Nothing on your plate. Nice.' : 'Tell Milo the call you keep putting off.';
+  const next = openFollowups.find((f) => /credit|refund|\$|technician|bill/i.test(f.text));
+  box.innerHTML = `
+    <img class="today-art" src="img/milo/dragon-coins.webp" alt="" data-milo="home" data-milo-pop="below" />
+    <div class="today-body">
+      <div class="today-eyebrow">Today</div>
+      <div class="today-big">${esc(big)}</div>
+      <div class="today-small">${esc(first)}</div>
+      ${next ? `<div class="today-next"><span>${esc(deskNextLine(next.text))}</span><button class="today-ask" data-desk-ask="${esc(next.text)}">Ask Milo</button></div>` : ''}
+      <a class="today-btn" href="${n ? '#/profile' : '#/chat/new'}">${n ? 'Take a look' : 'Start a call'} <span aria-hidden="true">→</span></a>
+    </div>`;
+  wireMilo(box);
 }
+
+function renderStats(st) {
+  const box = $('home-stats');
+  if (!box) return;
+  const calls = st.calls || 0;
+  const sec = st.holdSec || 0;
+  const hold = sec >= 60 ? `${Math.round(sec / 60)}<small>min</small>` : sec ? `${sec}<small>sec</small>` : '';
+  const won = st.wonBack || 0;
+  const ic = {
+    calls: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg>',
+    hold: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>',
+    won: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M14.5 9.5c-.4-.9-1.4-1.5-2.5-1.5-1.5 0-2.5.8-2.5 2s1 1.7 2.5 2 2.5.8 2.5 2-1 2-2.5 2c-1.1 0-2.1-.6-2.5-1.5M12 6.5v1.5M12 16v1.5"/></svg>',
+  };
+  box.innerHTML = `
+    <a class="stat-tile" href="#/history"><div class="stat-eyebrow">${ic.calls} Calls made</div>${calls ? `<div class="stat-num">${calls}</div><div class="stat-sub">${calls === 1 ? 'one call off your plate' : `${calls} calls off your plate`}</div>` : '<div class="stat-zero">No calls yet</div><div class="stat-sub">Your first one is on me.</div>'}</a>
+    <div class="stat-tile"><div class="stat-eyebrow">${ic.hold} Hold time I sat through</div>${hold ? `<div class="stat-num">${hold}</div><div class="stat-sub">of hold music, so you didn't have to</div>` : '<div class="stat-zero">Nothing yet</div><div class="stat-sub">I don\'t mind the music.</div>'}</div>
+    <div class="stat-tile"><div class="stat-eyebrow">${ic.won} Won back</div>${won ? `<div class="stat-num">$${won % 1 ? won.toFixed(2) : won}</div><div class="stat-sub">in credits and refunds</div>` : '<div class="stat-zero">$0 so far</div><div class="stat-sub">I love a good refund.</div>'}</div>`;
+}
+
+// A collectible call card (home strip + history grid): art by outcome, brand, what came of it, stars, Done stamp.
+function callCardHtml(c) {
+  const brand = (c.callee || 'Call').split(/\s+/)[0];
+  const sub = (c.shortHeadline || c.headline || c.purpose || '').replace(new RegExp(`^${brand}\\s*[·:-]?\\s*`, 'i'), '');
+  const money = (c.wonBack || 0) > 0;
+  const fail = c.outcome === 'no_answer' || c.outcome === 'not_done' || c.status === 'failed';
+  const art = money ? 'dragon-coins.webp' : fail ? 'face-worried.webp' : 'face-smile.webp';
+  const tone = money ? 'gold' : fail ? 'dusk' : 'rose';
+  const stars = c.stars ?? (c.outcome === 'done' ? 3 : c.outcome === 'partial' ? 2 : c.outcome ? 1 : 0);
+  const stamp = c.outcome === 'done' ? 'Done' : c.outcome === 'partial' ? 'Partly' : c.outcome === 'no_answer' ? 'No answer' : c.outcome === 'not_done' ? 'Not yet' : c.status === 'in_progress' ? 'Live' : '';
+  return `<a class="ccard tone-${tone}${money ? ' money' : ''}" href="#/call/${esc(c.id)}">
+    <div class="ccard-in">
+      <div class="ccard-art"><img src="img/milo/${art}" alt="" /></div>
+      <div class="ccard-body">
+        <div class="ccard-brand">${esc(brand)}${c.simulate ? '<span class="ccard-tag">Practice</span>' : ''}</div>
+        <div class="ccard-sub">${esc(sub || 'Call')}</div>
+        <div class="ccard-foot"><span class="ccard-stars">${'★'.repeat(stars)}<i>${'★'.repeat(Math.max(0, 3 - stars))}</i></span>${stamp ? `<span class="ccard-stamp s-${esc(c.outcome || c.status)}">${esc(stamp)}</span>` : ''}</div>
+      </div>
+      <div class="ccard-glare"></div>
+    </div>
+  </a>`;
+}
+
+function renderCallCards(box, calls, { empty } = {}) {
+  if (!box) return;
+  if (!calls.length) {
+    box.innerHTML =
+      empty === 'practice'
+        ? `<button class="ccard ccard-try" id="try-practice-card"><div class="ccard-in"><div class="ccard-art"><img src="img/milo/chibi.webp" alt="" /></div><div class="ccard-body"><div class="ccard-brand">Try a practice call</div><div class="ccard-sub">Free. Nothing real is dialed.</div></div><div class="ccard-glare"></div></div></button>`
+        : '';
+    $('try-practice-card')?.addEventListener('click', () => startChatWith("Let's do a practice call to Northstar Internet about my internet dropping out."));
+  } else {
+    box.innerHTML = calls.map(callCardHtml).join('');
+  }
+  wireTilt(box);
+}
+
+// Cards lean toward the pointer and catch the light (HoloCard idea).
+function wireTilt(root) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  root.querySelectorAll('.ccard').forEach((el) => {
+    if (el.dataset.tilt) return;
+    el.dataset.tilt = '1';
+    el.addEventListener('pointermove', (e) => {
+      const r = el.getBoundingClientRect();
+      const x = (e.clientX - r.left) / r.width;
+      const y = (e.clientY - r.top) / r.height;
+      el.style.setProperty('--rx', `${((0.5 - y) * 12).toFixed(2)}deg`);
+      el.style.setProperty('--ry', `${((x - 0.5) * 14).toFixed(2)}deg`);
+      el.style.setProperty('--px', `${(x * 100).toFixed(1)}%`);
+      el.style.setProperty('--py', `${(y * 100).toFixed(1)}%`);
+      el.classList.add('on');
+    });
+    el.addEventListener('pointerleave', () => {
+      el.style.setProperty('--rx', '0deg');
+      el.style.setProperty('--ry', '0deg');
+      el.classList.remove('on');
+    });
+  });
+}
+
+function renderConvs(chats) {
+  const wrap = $('home-convs-wrap');
+  const box = $('home-convs');
+  if (!wrap || !box) return;
+  const list = (chats || []).filter((c) => c.count > 0).slice(0, 2);
+  wrap.hidden = !list.length;
+  box.innerHTML = list
+    .map((c) => `<a class="conv-card" href="#/chat/${esc(c.id)}"><div class="conv-title">${esc(maskPhones(c.title))}</div><div class="conv-sub">${esc(when(c.updatedAt))} · ${c.count} message${c.count === 1 ? '' : 's'}</div></a>`)
+    .join('');
+}
+
+// kept for old callers
+function renderDesk() {}
 
 document.addEventListener('click', async (e) => {
   const done = e.target.closest('[data-desk-done]');
@@ -521,16 +620,14 @@ async function loadProfile() {
   const todoHtml = open.length
     ? open
         .map(
-          (f) => `<div class="todo-row">
+          (f) => `<div class="todo-row check-row">
+            <button class="check-box" data-todo-done="${esc(f.id)}" aria-label="Mark done"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg></button>
             <span class="todo-text">${esc(maskPhones(f.text))}</span>
-            <span class="todo-btns">
-              <button class="ghost sm" data-todo-done="${esc(f.id)}">Done</button>
-              <button class="ghost sm subtle" data-todo-remove="${esc(f.id)}">Remove</button>
-            </span>
+            <button class="row-x" data-todo-remove="${esc(f.id)}" title="Remove" aria-label="Remove">×</button>
           </div>`
         )
         .join('')
-    : `<div class="desk-empty">Nothing pending. Ask the AI what it suggests, or just tell it what's going on in your week.</div>`;
+    : `<div class="nb-empty">Nothing waiting. Nice.</div>`;
 
   const closedHtml = closed.length
     ? `<details class="profile-closed"><summary>Recently closed (${closed.length})</summary>${closed
@@ -551,31 +648,31 @@ async function loadProfile() {
     : `<div class="desk-empty">Nothing yet. As you chat and make calls, the things worth remembering will show up here.</div>`;
 
   box.innerHTML = `
-    <div class="profile-card">
-      <h3>Add something to remember</h3>
-      <form id="profile-add" class="profile-add" autocomplete="off">
-        <select id="pa-type" aria-label="What kind of note">
-          <option value="fact:person">About me</option>
-          <option value="fact:preference">Preference</option>
-          <option value="fact:account">Account</option>
-          <option value="fact:rule">Rule (never share)</option>
-          <option value="fact:situation">Situation</option>
-          <option value="followup">To-do (follow-up)</option>
-        </select>
-        <input id="pa-text" maxlength="240" placeholder="e.g. Don't call before 10 AM — or — Call the landlord about the leak" />
-        <button class="primary" type="submit">Add</button>
-      </form>
-    </div>
-    <div class="profile-card">
-      <h3>Things to take care of</h3>
-      ${todoHtml}
-      ${closedHtml}
-    </div>
-    <div class="profile-card">
-      <h3>What I know about you</h3>
-      ${factsHtml}
-      <div class="profile-note">Kept on this computer only (logs/profile.json). The assistant uses this so you don't repeat yourself, and to suggest calls worth making.</div>
+    <div class="nb-grid">
+      <div class="notebook">
+        <h3 class="nb-h">What I know about you</h3>
+        <div class="nb-facts">${factsHtml}</div>
+        <form id="profile-add" class="profile-add nb-add" autocomplete="off">
+          <select id="pa-type" aria-label="What kind of note">
+            <option value="fact:person">About me</option>
+            <option value="fact:preference">Preference</option>
+            <option value="fact:account">Account</option>
+            <option value="fact:rule">Rule (never share)</option>
+            <option value="fact:situation">Situation</option>
+            <option value="followup">To-do</option>
+          </select>
+          <input id="pa-text" maxlength="240" placeholder="Something to remember…" />
+          <button class="primary" type="submit">Add</button>
+        </form>
+        <img class="nb-milo" src="img/milo/chibi.webp" alt="Milo, a little golden dragon" data-milo="about" data-milo-pop="above" />
+      </div>
+      <div class="waiting-card">
+        <h3 class="nb-h">Waiting on you</h3>
+        ${todoHtml}
+        ${closedHtml}
+      </div>
     </div>`;
+  wireMilo(box);
 
   $('profile-add').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -599,8 +696,11 @@ document.addEventListener('click', async (e) => {
     await fetch(`/api/profile/facts/${fact.dataset.factRemove}`, { method: 'DELETE' });
     loadProfile();
   } else if (done) {
+    done.closest('.todo-row')?.classList.add('ticked');
+    await new Promise((r) => setTimeout(r, 550));
     await fetch(`/api/profile/followups/${done.dataset.todoDone}/status`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ status: 'done' }) });
     loadProfile();
+    loadStats();
   } else if (remove) {
     await fetch(`/api/profile/followups/${remove.dataset.todoRemove}`, { method: 'DELETE' });
     loadProfile();
@@ -920,87 +1020,165 @@ function liveInsertBeforeErr(live, html) {
   return live.errEl.previousElementSibling;
 }
 
+// Live reply = a little stage: text types out letter by letter (~22 ms), a pause with dots before each
+// new bubble and before a card, tool chips appear in order. Click Milo's reply to finish typing.
+function makeStage(live) {
+  const st = { segs: [], running: false, done: null, fast: false, pills: new Map(), pending: new Map() };
+  const sleep = (ms) => new Promise((r) => setTimeout(r, st.fast ? 0 : ms));
+  const dotsFor = async (ms = 650) => {
+    const d = document.createElement('div');
+    d.className = 'typing-dots';
+    d.innerHTML = '<span></span><span></span><span></span>';
+    live.bodyEl.insertBefore(d, live.errEl);
+    scrollBottom();
+    await sleep(ms);
+    d.remove();
+  };
+  live.el.addEventListener('click', () => {
+    st.fast = true;
+  });
+  let bubbles = 0;
+  async function typeText(seg) {
+    let el = null;
+    let shown = 0; // chars of seg.full already placed in finished bubbles + current
+    let bubbleStart = 0;
+    const newBubble = async () => {
+      if (bubbles > 0) await dotsFor();
+      el = document.createElement('div');
+      el.className = 'ai-text ai-bubble typing';
+      live.bodyEl.insertBefore(el, live.errEl);
+      bubbles++;
+    };
+    while (true) {
+      const full = seg.full;
+      if (shown < full.length) {
+        const rest = full.slice(shown);
+        const br = /^\n\s*\n/.exec(rest);
+        if (br) {
+          if (el) {
+            el.innerHTML = md(full.slice(bubbleStart, shown).trim());
+            el.classList.remove('typing');
+          }
+          el = null;
+          shown += br[0].length;
+          bubbleStart = shown;
+          continue;
+        }
+        if (!el) {
+          if (!rest.trim()) {
+            shown = full.length;
+            continue;
+          }
+          await newBubble();
+        }
+        const step = st.fast ? rest.length : Math.max(1, Math.ceil(rest.length / 120));
+        let take = rest.slice(0, step);
+        const cut = take.search(/\n\s*\n/);
+        if (cut > 0) take = take.slice(0, cut);
+        shown += take.length;
+        el.textContent = full.slice(bubbleStart, shown).trimStart();
+        scrollBottom();
+        await sleep(22);
+      } else if (seg.closed) {
+        if (el) {
+          el.innerHTML = md(full.slice(bubbleStart).trim());
+          el.classList.remove('typing');
+        }
+        return;
+      } else {
+        await new Promise((r) => setTimeout(r, 40));
+      }
+    }
+  }
+  async function run() {
+    if (st.running) return;
+    st.running = true;
+    while (st.segs.length) {
+      const seg = st.segs[0];
+      if (seg.type === 'text') await typeText(seg);
+      else if (seg.type === 'pill') {
+        const pill = liveInsertBeforeErr(
+          live,
+          `<div class="tool-pill running" data-tool-id="${esc(seg.id)}"><span class="tool-ico"><span class="spin"></span></span><span class="tool-label">${esc(seg.name)}…</span><span class="tool-sum"></span></div>`
+        );
+        st.pills.set(seg.id, pill);
+        if (st.pending.has(seg.id)) finishPill(seg.id, st.pending.get(seg.id));
+        scrollBottom();
+      } else if (seg.type === 'card') {
+        if (seg.card.kind === 'brief' || seg.card.kind === 'confirm') await dotsFor(seg.card.kind === 'brief' ? 750 : 600);
+        liveInsertBeforeErr(live, cardHtml(seg.card));
+        wireMilo(live.bodyEl);
+        scrollBottom(true);
+      }
+      st.segs.shift();
+    }
+    st.running = false;
+    if (st.done) {
+      const fn = st.done;
+      st.done = null;
+      fn();
+    }
+  }
+  function finishPill(id, d) {
+    const pill = st.pills.get(id);
+    if (!pill) {
+      st.pending.set(id, d);
+      return;
+    }
+    pill.className = 'tool-pill ' + (d.ok === false ? 'err' : 'ok');
+    pill.querySelector('.tool-ico').textContent = d.ok === false ? '!' : '✓';
+    const zh = chatIsZh();
+    pill.querySelector('.tool-label').textContent = (zh && TOOL_ZH[d.label]) || d.label || d.name;
+    pill.querySelector('.tool-sum').textContent = maskPhones((zh && TOOL_SUM_ZH[d.summary]) || d.summary || '');
+  }
+  const closeText = () => {
+    const last = st.segs[st.segs.length - 1];
+    if (last && last.type === 'text') last.closed = true;
+  };
+  return {
+    text(t) {
+      const last = st.segs[st.segs.length - 1];
+      if (last && last.type === 'text' && !last.closed) last.full += t;
+      else st.segs.push({ type: 'text', full: t, closed: false });
+      // the first word of a reply removes the thinking dots
+      live.bodyEl.querySelector('.ai-thinking')?.remove();
+      run();
+    },
+    pill(id, name) {
+      closeText();
+      live.bodyEl.querySelector('.ai-thinking')?.remove();
+      st.segs.push({ type: 'pill', id, name });
+      run();
+    },
+    pillDone: finishPill,
+    card(card) {
+      closeText();
+      live.bodyEl.querySelector('.ai-thinking')?.remove();
+      st.segs.push({ type: 'card', card });
+      run();
+    },
+    finish(fn) {
+      closeText();
+      if (!st.running && !st.segs.length) fn();
+      else st.done = fn;
+      run();
+    },
+  };
+}
+
 function makeHandlers(live, { skipUser = false } = {}) {
+  const stage = makeStage(live);
   return {
     user: (d) => {
       if (skipUser) return;
       // Card actions add the person's line after Milo's live bubble exists: put it before.
       live.el.insertAdjacentHTML('beforebegin', messageEl({ role: 'user', text: d.message.text }));
     },
-    delta: (d) => {
-      if (!live.curTextEl) {
-        live.curTextEl = true;
-        live.curText = '';
-        live.parts = [];
-      }
-      live.curText += d.text;
-      const parts = live.curText.split(/\n\s*\n/);
-      while (live.parts.length < parts.length) {
-        const idx = live.parts.length;
-        const el = document.createElement('div');
-        el.className = 'ai-text ai-bubble';
-        if (idx > 0) {
-          const dots = document.createElement('div');
-          dots.className = 'typing-dots';
-          dots.innerHTML = '<span></span><span></span><span></span>';
-          live.bodyEl.insertBefore(dots, live.errEl);
-          el.classList.add('waiting');
-          setTimeout(() => {
-            dots.remove();
-            el.classList.remove('waiting');
-            scrollBottom();
-          }, 650);
-        }
-        live.bodyEl.insertBefore(el, live.errEl);
-        live.parts.push(el);
-      }
-      live.parts[live.parts.length - 1].innerHTML = md(parts[parts.length - 1].trim());
-      scrollBottom();
-    },
-    tool_start: (d) => {
-      live.curTextEl = null;
-      live.curText = '';
-      live.parts = [];
-      const pill = liveInsertBeforeErr(
-        live,
-        `<div class="tool-pill running" data-tool-id="${esc(d.id)}"><span class="tool-ico"><span class="spin"></span></span><span class="tool-label">${esc(d.name)}…</span><span class="tool-sum"></span></div>`
-      );
-      live.pills.set(d.id, pill);
-      scrollBottom();
-    },
-    tool_end: (d) => {
-      const pill = live.pills.get(d.id);
-      if (!pill) return;
-      pill.className = 'tool-pill ' + (d.ok === false ? 'err' : 'ok');
-      pill.querySelector('.tool-ico').textContent = d.ok === false ? '!' : '✓';
-      pill.querySelector('.tool-label').textContent = d.label || d.name;
-      pill.querySelector('.tool-sum').textContent = d.summary || '';
-      scrollBottom();
-    },
+    delta: (d) => stage.text(d.text),
+    tool_start: (d) => stage.pill(d.id, d.name),
+    tool_end: (d) => stage.pillDone(d.id, d),
     card: (d) => {
-      if (['brief', 'suggestions', 'confirm', 'choices'].includes(d.card?.kind)) {
-        live.curTextEl = null;
-        live.curText = '';
-        live.parts = [];
-        const insert = () => {
-          liveInsertBeforeErr(live, cardHtml(d.card));
-          scrollBottom(true);
-        };
-        if (d.card.kind === 'brief' || d.card.kind === 'confirm') {
-          // bubble → a short pause (dots) → the plan card
-          const dots = document.createElement('div');
-          dots.className = 'typing-dots';
-          dots.innerHTML = '<span></span><span></span><span></span>';
-          live.bodyEl.insertBefore(dots, live.errEl);
-          scrollBottom();
-          setTimeout(() => {
-            dots.remove();
-            insert();
-          }, 700);
-        } else {
-          insert();
-        }
-      }
+      if (['brief', 'suggestions', 'confirm', 'choices'].includes(d.card?.kind)) stage.card(d.card);
     },
     card_update: () => {},
     ui: (d) => {
@@ -1008,12 +1186,15 @@ function makeHandlers(live, { skipUser = false } = {}) {
     },
     settings: () => loadHealth(),
     done: (d) => {
-      if (d.chat) {
-        state.chat = d.chat;
-        $('chat-title').textContent = d.chat.title || 'New conversation';
-        renderMessages();
-      }
-      loadRailChats();
+      stage.finish(() => {
+        if (d.chat) {
+          state.chat = d.chat;
+          $('chat-title').textContent = d.chat.title || 'New conversation';
+          renderMessages();
+        }
+        loadRailChats();
+        loadStats();
+      });
     },
     error: (d) => {
       live.errEl.textContent = 'Something went wrong: ' + d.error;
@@ -1036,6 +1217,11 @@ async function refreshChatQuiet() {
 
 async function sendMessage(text) {
   text = String(text || '').trim();
+  if (text && !state.streaming && !state.chat && $('view-chat').classList.contains('newchat')) {
+    $('chat-input').value = '';
+    startChatWith(text);
+    return;
+  }
   if (!text || state.streaming || !state.chat) return;
   setBusy(true);
   $('chat-input').value = '';
@@ -1053,7 +1239,6 @@ async function sendMessage(text) {
     state.abort = null;
     setBusy(false);
     if (stopped) setTimeout(refreshChatQuiet, 1800);
-    else if (state.chat) renderMessages();
     $('chat-input').focus();
   }
 }
@@ -1073,7 +1258,6 @@ async function runCardAction(action) {
     state.abort = null;
     setBusy(false);
     if (stopped) setTimeout(refreshChatQuiet, 1800);
-    else if (state.chat) renderMessages();
   }
 }
 
@@ -1144,16 +1328,18 @@ function briefCardHtml(card) {
           <div class="bcard-actions"><button class="primary" data-card-action="save-edit">Save changes</button></div>
         </div>`
       : '';
-  return `<div class="bcard ${esc(st)}" data-card="brief">
-    <div class="bcard-say">
-      <img class="milo-free milo-card" src="img/milo/chibi.webp" alt="Milo, a little golden dragon" data-milo="card" data-milo-pop="above" />
-      <span>${say}</span>
+  return `<div class="bcard quest ${esc(st)}" data-card="brief">
+    <img class="milo-free milo-card" src="img/milo/chibi.webp" alt="Milo, a little golden dragon" data-milo="card" data-milo-pop="above" />
+    <div class="quest-head">
+      <div class="quest-eyebrow">Quest</div>
+      <div class="quest-title">Call ${esc((b.callee || 'them').split(/\s+/)[0])}</div>
+      <div class="quest-say">${say}</div>
+      <span class="bcard-state ${esc(st)}">${esc(badge)}</span>
     </div>
     <div class="bcard-to">
       <span class="k">To</span>
       <b>${esc(b.callee || 'Call')}</b>
       <span class="brief-num">· ${b.to ? esc(prettyPhone(b.to)) : '<span class="warn">no number yet — edit to add one</span>'}${b.language && b.language !== 'en-US' ? ` · <span class="lang-tag">${esc(b.languageName || b.language)}</span>` : ''}</span>
-      <span class="bcard-state ${esc(st)}">${esc(badge)}</span>
     </div>
     <div class="bcard-goal"><span class="k">Goal</span><span class="goal-1" title="${esc(b.goal || '')}">${esc(b.goalShort || b.goal || b.purpose || '')}</span></div>
     <div class="brief-section compact"><h4>May share — only this</h4>
@@ -1464,8 +1650,10 @@ function miloLive(r, ended, waiting) {
     return { walk: 'idle', mood: 'neutral', line: 'All done.', state: 'Call ended' };
   }
   if (r.status === 'dialing' || r.status === 'ringing') return { walk: 'run', mood: 'smile', line: "Okay, I've got this. You can go make tea.", state: r.status === 'dialing' ? 'Dialing…' : 'Ringing…' };
-  if (last && /birth|date of birth/i.test(last)) return { walk: 'idle', mood: 'worried', line: "They asked for your birthday. I didn't share it.", state: 'On the line' };
-  if (last) return { walk: 'idle', mood: 'worried', line: "They asked for something you didn't approve. I didn't share it.", state: 'On the line' };
+  if (last) {
+    const who = repName(r);
+    return { walk: 'idle', mood: 'worried', line: "Don't worry, I've got this.", state: who ? `Talking to ${who}` : 'On the line' };
+  }
   if (waiting) return { walk: 'idle', mood: 'neutral', line: "Still on hold. I'm not going anywhere.", state: 'On hold' };
   const who = repName(r);
   return { walk: 'run', mood: 'smile', line: "I've got this.", state: who ? `Talking to ${who}` : 'On the line' };
@@ -1477,17 +1665,25 @@ function renderPanel() {
   const ended = ['ended', 'failed'].includes(r.status);
   const ready = r.reportStatus === 'ready' && r.report;
   const b = r.brief || {};
-  $('panel-title').textContent = ready ? 'Call report' : ended ? 'Call ended' : r.simulate ? 'Simulated call' : 'Live call';
+  $('panel-title').textContent = ready ? 'Call report' : ended ? 'Call ended' : r.simulate ? 'Practice call' : 'Live call';
+  $('app-panel').classList.toggle('reward', !!ready);
+  $('app-panel').classList.toggle('live', !ready);
   const body = $('panel-body');
   if (ready) {
     document.title = 'Call report · Call 4 Me';
     body.innerHTML = reportCardHtml(r);
     body.scrollTop = 0;
     wireMilo(body);
+    const pf = $('panel-face');
+    if (pf) pf.src = `img/milo/${r.report?.outcome === 'done' ? 'px-smile' : r.report?.outcome === 'no_answer' ? 'px-worried' : 'px-neutral'}.webp`;
     if (r.report?.outcome === 'done' && !state.panel.hopped) {
       state.panel.hopped = true;
+      body.querySelector('.report-wrap')?.classList.add('reveal');
       const el = body.querySelector('.milo-report[data-milo]');
       if (el) setTimeout(() => miloReact(el, 'report', "Done. It's handled."), 350);
+      const won = (r.report.results || []).concat(r.report.headline || '').map((x) => /\$\s?(\d+(?:\.\d{1,2})?)/.exec(x)).find(Boolean);
+      if (won) setTimeout(() => flyChip(body.querySelector('.loot'), `+$${Number(won[1])} won back`), 900);
+      setTimeout(loadStats, 1800);
     }
     return;
   }
@@ -1499,6 +1695,12 @@ function renderPanel() {
   const nearBottom = body.scrollHeight - body.scrollTop - body.clientHeight < 120;
   const ml = miloLive(r, ended, waiting);
   const face = { neutral: 'face-neutral.webp', smile: 'face-smile.webp', worried: 'face-worried.webp' }[ml.mood];
+  const pf = $('panel-face');
+  if (pf) pf.src = `img/milo/px-${ml.mood}.webp`;
+  const flagLast = (r.flags || [])[(r.flags || []).length - 1] || '';
+  const banner = flagLast
+    ? `<div class="flag-banner"><img src="img/milo/px-worried.webp" alt="" /><span>${/birth/i.test(flagLast) ? "They asked for your birthday. I didn't share it." : "They asked for something you didn't approve. I didn't share it."}</span></div>`
+    : '';
   document.title = ended ? 'Call report · Call 4 Me' : 'On a call… · Call 4 Me';
   body.innerHTML = `<div class="plive">
     <div class="plive-top ${esc(ml.mood)}">
@@ -1510,6 +1712,7 @@ function renderPanel() {
       <div class="timer" id="panel-timer">${fmtTime(r.endedAt ? r.durationSec : (Date.now() - Date.parse(r.answeredAt || r.createdAt)) / 1000)}</div>
       ${ended ? '' : `<button class="danger sm" id="panel-hangup">End call</button>`}
     </div>
+    ${banner}
     <div class="transcript" id="panel-transcript">${
       items.length ? transcriptHtml(r) : `<div class="muted" style="text-align:center;margin:auto">${r.status === 'dialing' || r.status === 'ringing' ? 'Waiting for someone to pick up…' : 'Listening…'}</div>`
     }</div>
@@ -1598,20 +1801,32 @@ async function loadHistory() {
         </div>
       </div>`;
       wireMilo(box);
-      $('try-practice')?.addEventListener('click', () => startChatWith('Let\'s do a practice call to Northstar Internet about my internet dropping out.'));
+      $('try-practice')?.addEventListener('click', () => startChatWith("Let's do a practice call to Northstar Internet about my internet dropping out."));
       return;
     }
-    let html = '';
-    let lastDay = '';
-    for (const c of calls) {
-      const d = dayLabel(c.createdAt);
-      if (d !== lastDay) {
-        html += `<div class="history-day">${esc(d)}</div>`;
-        lastDay = d;
-      }
-      html += callItem(c);
-    }
-    box.innerHTML = html;
+    const filters = [
+      { k: 'all', label: 'All', f: () => true },
+      { k: 'done', label: 'Done', f: (c) => c.outcome === 'done' },
+      { k: 'needs', label: 'Needs you', f: (c) => (c.needsYou || 0) > 0 || (c.outcome && c.outcome !== 'done') },
+      { k: 'practice', label: 'Practice', f: (c) => c.simulate },
+    ];
+    const cur = state.historyFilter || 'all';
+    const draw = () => {
+      const f = filters.find((x) => x.k === (state.historyFilter || 'all')) || filters[0];
+      const list = calls.filter(f.f);
+      box.innerHTML = `<div class="hist-filters">${filters
+        .map((x) => `<button class="chip hist-chip${x.k === (state.historyFilter || 'all') ? ' on' : ''}" data-hist="${x.k}">${x.label}<span>${calls.filter(x.f).length}</span></button>`)
+        .join('')}</div><div class="call-cards hist-grid">${list.map(callCardHtml).join('') || '<div class="history-empty">Nothing here yet.</div>'}</div>`;
+      wireTilt(box);
+    };
+    state.historyFilter = cur;
+    draw();
+    box.onclick = (e) => {
+      const b = e.target.closest('[data-hist]');
+      if (!b) return;
+      state.historyFilter = b.dataset.hist;
+      draw();
+    };
   } catch (e) {
     box.innerHTML = `<div class="history-empty"><b>Couldn't load calls</b>${esc(e.message)}</div>`;
   }
@@ -1818,6 +2033,29 @@ function miloBubbleFor(el, text) {
     setTimeout(() => b.remove(), 260);
   }, 3000);
 }
+// A little "+$12 won back" chip flies from the report to Milo's card in the sidebar.
+function flyChip(fromEl, text) {
+  const to = document.querySelector('.milo-profile');
+  if (!fromEl || !to || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const a = fromEl.getBoundingClientRect();
+  const b = to.getBoundingClientRect();
+  const chip = document.createElement('div');
+  chip.className = 'fly-chip';
+  chip.textContent = text;
+  document.body.appendChild(chip);
+  chip.style.left = `${a.left + a.width / 2 - chip.offsetWidth / 2}px`;
+  chip.style.top = `${a.top + 10}px`;
+  requestAnimationFrame(() => {
+    chip.style.transform = `translate(${b.left + 60 - (a.left + a.width / 2)}px, ${b.top + 20 - (a.top + 10)}px) scale(.7)`;
+    chip.style.opacity = '0.2';
+  });
+  setTimeout(() => {
+    chip.remove();
+    to.classList.add('got-coin');
+    setTimeout(() => to.classList.remove('got-coin'), 700);
+  }, 1100);
+}
+
 function miloHop(el) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   el.classList.remove('hop');
@@ -1838,6 +2076,11 @@ function wireMilo(root = document) {
     el.setAttribute('aria-label', 'Talk to Milo');
     el.addEventListener('click', (e) => {
       e.stopPropagation();
+      if (el.closest('#milo-hello')) {
+        miloHop(el);
+        toggleRadial();
+        return;
+      }
       miloReact(el);
     });
     el.addEventListener('keydown', (e) => {
@@ -1848,6 +2091,43 @@ function wireMilo(root = document) {
     });
   });
 }
+// Radial menu (Gemiverse idea): round buttons fan out above Milo's head on the home hero.
+const RADIAL = [
+  { label: 'New call', icon: '<path d="M12 5v14M5 12h14"/>', go: () => (location.hash = '#/chat/new') },
+  { label: 'My calls', icon: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', go: () => (location.hash = '#/history') },
+  { label: "What's waiting", icon: '<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/>', go: () => (location.hash = '#/profile') },
+  { label: 'Talk', icon: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>', go: () => { const el = document.querySelector('#milo-hello [data-milo]'); if (el) miloBubbleFor(el, miloPick('home')); } },
+];
+function toggleRadial(force) {
+  const box = $('milo-radial');
+  if (!box) return;
+  const open = force !== undefined ? force : box.hidden;
+  if (!open) {
+    box.hidden = true;
+    box.innerHTML = '';
+    return;
+  }
+  const n = RADIAL.length;
+  const radius = 108;
+  const spread = Math.PI * 0.85;
+  box.innerHTML = RADIAL.map((it, i) => {
+    const a = -Math.PI / 2 - spread / 2 + (spread * i) / (n - 1);
+    return `<button class="radial-btn" data-radial="${i}" style="left:${Math.cos(a) * radius}px;top:${Math.sin(a) * radius}px;animation-delay:${i * 45}ms" aria-label="${esc(it.label)}"><span class="radial-ic"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${it.icon}</svg></span><span class="radial-lab">${esc(it.label)}</span></button>`;
+  }).join('');
+  box.hidden = false;
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-radial]');
+  if (b) {
+    e.stopPropagation();
+    const it = RADIAL[Number(b.dataset.radial)];
+    toggleRadial(false);
+    it?.go();
+    return;
+  }
+  if (!e.target.closest('#milo-radial')) toggleRadial(false);
+});
+
 // Idle nudge: after ~40 s without doing anything, Milo does one small action (no bubble).
 let lastActivity = Date.now();
 let nudged = false;
@@ -1867,8 +2147,17 @@ setInterval(() => {
   const els = [...document.querySelectorAll('[data-milo]')].filter((e) => e.offsetParent !== null);
   if (!els.length) return;
   const el = els[0];
-  el.classList.add('nudge');
-  setTimeout(() => el.classList.remove('nudge'), 900);
+  const typing = ['TEXTAREA', 'INPUT'].includes(document.activeElement?.tagName) && document.activeElement.value;
+  const onCall = document.title.startsWith('On a call');
+  if (typing || onCall || state.streaming) return;
+  const home = !$('view-home').classList.contains('hidden') && el.closest('#view-home');
+  if (home && Date.now() - lastActivity > 45000) {
+    const idle = ['Counting coins…', 'Checking your list.', 'Still here.', 'Polishing my horns.'];
+    miloReact(el, 'home', idle[Math.floor(Math.random() * idle.length)]);
+  } else {
+    el.classList.add('nudge');
+    setTimeout(() => el.classList.remove('nudge'), 900);
+  }
   nudged = true;
 }, 5000);
 let toastTimer = null;
@@ -1910,3 +2199,5 @@ document.addEventListener('click', async (e) => {
 renderQuickPrompts();
 router();
 loadHealth();
+loadStats();
+document.querySelectorAll('.land-cards').forEach(wireTilt);

@@ -260,6 +260,18 @@ app.post('/api/calls', async (req, res) => {
 
 app.get('/api/calls', (_req, res) => res.json({ calls: listCalls() }));
 
+// Little numbers for Milo's card and the home desk.
+app.get('/api/stats', (_req, res) => {
+  const calls = listCalls().filter((c) => c.status === 'ended' || c.outcome);
+  const p = readProfile();
+  res.json({
+    calls: calls.length,
+    holdSec: calls.reduce((a, c) => a + (c.holdSec || 0), 0),
+    wonBack: calls.reduce((a, c) => a + (c.wonBack || 0), 0),
+    waiting: (p.followups || []).filter((f) => f.status === 'open').length,
+  });
+});
+
 app.get('/api/calls/:id', (req, res) => {
   const rec = getCall(req.params.id);
   if (!rec) return res.status(404).json({ error: 'No such call' });

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#f6f5f2" />
+  <meta name="theme-color" content="#FBF6EE" />
   <title>Call 4 Me — the calls you'd rather not make, made for you</title>
   <meta name="description" content="Call 4 Me is an AI phone-call concierge: tell it in your own words what you need, it plans the call, shows you the plan, waits on hold and presses the menu keys, talks for you, and writes you a short report. Built for the Fireworks Ultra-fast Buildathon." />
   <meta property="og:type" content="website" />
@@ -14,9 +14,9 @@
   <meta name="twitter:description" content="Hold music, phone menus, awkward asks: tell the AI what you need, approve the plan, and get a report when the call is done." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,400;1,9..144,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="icon" type="image/png" href="img/favicon.png" />
-  <link rel="stylesheet" href="styles.css?v=41" />
+  <link rel="stylesheet" href="styles.css?v=62" />
 </head>
 <body>
   <!-- Mobile top bar (narrow screens) ------------------------------------- -->
@@ -46,9 +46,19 @@
         </button>
       </div>
 
+      <a class="milo-profile" href="#/app" title="Milo">
+        <span class="milo-card-face"><img src="img/milo/px-smile.webp" alt="" /></span>
+        <span class="milo-card-text label">
+          <b>Milo</b>
+          <span>Your call buddy</span>
+          <span class="milo-bar"><i id="milo-bar-fill"></i></span>
+          <span class="milo-bar-label" id="milo-bar-label">Ready when you are</span>
+        </span>
+      </a>
+
       <a class="rail-new" href="#/chat/new">
-        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
-        <span class="label">New chat</span>
+        <span class="rail-new-face"><img src="img/milo/px-smile.webp" alt="" /></span>
+        <span class="label">Talk to Milo</span>
       </a>
 
       <a class="rail-item" href="#/app" data-route="home">
@@ -57,15 +67,15 @@
       </a>
       <a class="rail-item" href="#/history" data-route="history">
         <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-        <span class="label">Call history</span>
+        <span class="label">Call history</span><span class="nav-badge" id="nav-badge-calls"></span>
+      </a>
+      <a class="rail-item" href="#/profile" data-route="profile">
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+        <span class="label">About you</span><span class="nav-badge gold" id="nav-badge-waiting"></span>
       </a>
       <a class="rail-item" href="#/settings" data-route="settings">
         <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
         <span class="label">Settings</span>
-      </a>
-      <a class="rail-item" href="#/profile" data-route="profile">
-        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
-        <span class="label">About you</span>
       </a>
       <a class="rail-item" href="#/about" data-route="about">
         <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></svg>
@@ -112,12 +122,20 @@
             </div>
           </div>
 
-        <div class="marquee marquee-light" aria-hidden="true">
-          <div class="marquee-track">
-            <span>Press 1 for billing</span><i>✦</i><span>Hold music, handled</span><i>✦</i><span>Late fee? Let's ask.</span><i>✦</i><span>Cancel my gym</span><i>✦</i><span>Refund for the outage</span><i>✦</i><span>Book the technician</span><i>✦</i><span>Chase the refund</span><i>✦</i><span>Confirm the appointment</span><i>✦</i>
-            <span>Press 1 for billing</span><i>✦</i><span>Hold music, handled</span><i>✦</i><span>Late fee? Let's ask.</span><i>✦</i><span>Cancel my gym</span><i>✦</i><span>Refund for the outage</span><i>✦</i><span>Book the technician</span><i>✦</i><span>Chase the refund</span><i>✦</i><span>Confirm the appointment</span><i>✦</i>
-          </div>
-        </div>
+          <section class="land-preview" aria-label="What it looks like">
+            <div class="ws-rule"><i></i><span>✦ What Milo brings back ✦</span><i></i></div>
+            <div class="stat-row">
+              <div class="stat-tile"><div class="stat-eyebrow">Calls made</div><div class="stat-num">3</div><div class="stat-sub">three calls off your plate</div></div>
+              <div class="stat-tile"><div class="stat-eyebrow">Hold time I sat through</div><div class="stat-num">42<small>min</small></div><div class="stat-sub">of hold music, so you didn't have to</div></div>
+              <div class="stat-tile"><div class="stat-eyebrow">Won back</div><div class="stat-num">$12</div><div class="stat-sub">in credits and refunds</div></div>
+            </div>
+            <div class="call-cards land-cards">
+              <a class="ccard tone-gold money" href="#/app"><div class="ccard-in"><div class="ccard-art"><img src="img/milo/dragon-coins.webp" alt="" /></div><div class="ccard-body"><div class="ccard-brand">Northstar</div><div class="ccard-sub">Technician + $12 credit</div><div class="ccard-foot"><span class="ccard-stars">★★★</span><span class="ccard-stamp s-done">Done</span></div></div><div class="ccard-glare"></div></div></a>
+              <a class="ccard tone-rose" href="#/app"><div class="ccard-in"><div class="ccard-art"><img src="img/milo/face-smile.webp" alt="" /></div><div class="ccard-body"><div class="ccard-brand">Pulse Fitness</div><div class="ccard-sub">Membership cancelled</div><div class="ccard-foot"><span class="ccard-stars">★★★</span><span class="ccard-stamp s-done">Done</span></div></div><div class="ccard-glare"></div></div></a>
+              <a class="ccard tone-rose" href="#/app"><div class="ccard-in"><div class="ccard-art"><img src="img/milo/face-smile.webp" alt="" /></div><div class="ccard-body"><div class="ccard-brand">Dr. Lee's office</div><div class="ccard-sub">Appointment moved to Fri</div><div class="ccard-foot"><span class="ccard-stars">★★<i>★</i></span><span class="ccard-stamp s-partial">Partly</span></div></div><div class="ccard-glare"></div></div></a>
+              <a class="ccard tone-dusk" href="#/app"><div class="ccard-in"><div class="ccard-art"><img src="img/milo/face-worried.webp" alt="" /></div><div class="ccard-body"><div class="ccard-brand">City Water</div><div class="ccard-sub">No answer — I'll try again</div><div class="ccard-foot"><span class="ccard-stars">★<i>★★</i></span><span class="ccard-stamp s-no_answer">No answer</span></div></div><div class="ccard-glare"></div></div></a>
+            </div>
+          </section>
 
         <section class="why" id="why">
           <div class="why-head">
@@ -183,25 +201,40 @@
       </section>
 
 <section id="view-home" class="view">
-        <div class="wb-home2">
-          <div class="milo-hello" id="milo-hello" title="Say hi to Milo">
-            <img class="flora-hero" src="img/milo/chibi.webp" alt="Milo, a little golden dragon" data-milo="home" data-milo-pop="below" />
-            <div class="hello-bubble">
-              <div>
-                <b id="milo-hello-line">Hi, I'm Milo.</b>
-                <span id="milo-hello-sub">Which call can I take off your plate?</span>
+        <div class="home3">
+          <div class="home-row1">
+            <section class="hero-card">
+              <div class="hero-milo" id="milo-hello">
+                <img class="flora-hero hero-chibi" src="img/milo/chibi.webp" alt="Milo, a little golden dragon" data-milo="home" data-milo-pop="below" />
+                <div class="radial" id="milo-radial" hidden></div>
               </div>
-            </div>
+              <div class="hero-right">
+                <div class="eyebrow">Home</div>
+                <h1 class="hero-greet" id="hero-greet">Good morning.</h1>
+                <div class="hero-sub">Your calls, handled by Milo</div>
+                <div class="hero-quote">
+                  <div class="hero-quote-text" id="milo-hello-line">“Who's ruining your day? I'll call them.”</div>
+                  <div class="hero-quote-by" id="milo-hello-sub">— Milo</div>
+                </div>
+                <div class="launch-input hero-input">
+                  <textarea id="home-input" rows="1" placeholder="Tell Milo what's going on…"></textarea>
+                  <button id="home-send" class="send" title="Send" aria-label="Send">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+                  </button>
+                </div>
+                <div class="chips hero-chips" id="home-prompts"></div>
+              </div>
+            </section>
+            <div class="today-card" id="today-card"></div>
           </div>
-          <div class="milo-toast" id="milo-toast"></div>
-          <div class="launch-input">
-            <textarea id="home-input" rows="2" placeholder="Tell Milo what's going on…"></textarea>
-            <button id="home-send" class="send" title="Send" aria-label="Send">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
-            </button>
+          <div class="stat-row" id="home-stats"></div>
+          <div class="ws-rule"><i></i><span>✦ Recent calls ✦</span><i></i></div>
+          <div class="call-cards" id="home-cards"></div>
+          <div class="home-convs-wrap" id="home-convs-wrap">
+            <div class="ws-rule"><i></i><span>✦ Pick up a conversation ✦</span><i></i></div>
+            <div class="conv-cards" id="home-convs"></div>
           </div>
-          <div class="chips" id="home-prompts"></div>
-          <div class="desk2" id="home-desk"></div>
+          <div id="home-desk" hidden></div>
         </div>
       </section>
 
@@ -237,6 +270,7 @@
 
           <aside class="app-panel hidden" id="app-panel">
             <div class="panel-head">
+              <span class="panel-face"><img src="img/milo/px-smile.webp" alt="" id="panel-face" /></span>
               <div class="panel-title" id="panel-title">Call</div>
               <button class="panel-close" id="panel-close" aria-label="Close panel">×</button>
             </div>
@@ -348,7 +382,6 @@
       <!-- About you (what the assistant remembers) -------------------------- -->
       <section id="view-profile" class="view hidden">
         <div class="page-head notebook-head">
-          <img class="milo-free milo-about" src="img/milo/chibi.webp" alt="Milo, a little golden dragon" data-milo="about" data-milo-pop="below" />
           <div>
             <div class="eyebrow">Milo's notebook</div>
             <h1>What I remember about you</h1>
@@ -412,6 +445,6 @@
     </main>
   </div>
 
-  <script src="app.js?v=41" type="module"></script>
+  <script src="app.js?v=61" type="module"></script>
 </body>
 </html>
