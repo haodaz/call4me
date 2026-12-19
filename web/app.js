@@ -36,22 +36,34 @@ const dayLabel = (iso) => {
 const outcomeLabel = (o) => ({ done: 'Done', partial: 'Partly done', not_done: 'Not done', no_answer: 'No answer' }[o] || o);
 
 const QUICK = [
-  { cls: 'p1', title: 'Internet down — repair & credit', sub: 'Call Northstar, book a technician and get money back', text: "My internet has been dropping out since Monday. Please call Northstar Internet customer care, get a technician visit and a credit for the days it was out. Don't give them my date of birth." },
-  { cls: 'p2', title: 'What calls did I make?', sub: 'Look up your history and open a report', text: 'What calls did I make? Show me the latest one and its report.' },
-  { cls: 'p3', title: 'Is my phone service connected?', sub: 'Check Twilio, the calling number and the tunnel', text: 'Is my phone service connected? Check Twilio and my calling number.' },
-  { cls: 'p4', title: 'What should I take care of today?', sub: 'Let it read your follow-ups and suggest the next calls', text: 'What should I take care of today? Look at what you know about me and my follow-ups, and suggest the calls worth making.' },
-  { cls: 'p5', title: 'Change my name', sub: 'Tell it who the assistant says it is calling for', text: 'Change the name the assistant calls for to Elodie Hart.' },
+  { label: "Internet's down", text: 'My home internet keeps dropping out.' },
+  { label: 'Cancel a subscription', text: 'I want to cancel a subscription.' },
+  { label: 'Ask for a refund', text: "I'd like to ask for a refund." },
+  { label: 'My past calls', text: 'What calls did I make?' },
 ];
 
 /** Milo — the Call 4 Me assistant. Its face is Flora, a little golden dragon. */
-function miloAvatar(cls = '') {
-  return `<span class="milo ${cls}" role="img" aria-label="Milo, your Call 4 Me assistant"><img src="img/flora-face.png" alt="" /></span>`;
+const MILO_PX = { neutral: 'img/milo/px-neutral.webp', smile: 'img/milo/px-smile.webp', worried: 'img/milo/px-worried.webp' };
+function miloAvatar(cls = '', mood = 'neutral') {
+  return `<span class="milo ${cls}" role="img" aria-label="Milo"><img src="${MILO_PX[mood] || MILO_PX.neutral}" alt="" /></span>`;
 }
+function moodForText(t = '') {
+  if (/\b(error|failed|can't|couldn't|could not|sorry|offline|unavailable|not found)\b/i.test(t)) return 'worried';
+  if (/\b(done|booked|handled|all set|confirmed|is ready|there's a plan|plan is ready)\b/i.test(t)) return 'smile';
+  return 'neutral';
+}
+const MILO_LINES = [
+  'Leave the hold music to me.',
+  "I'll make that call for you.",
+  "You don't have to explain more than that.",
+  "Take a breath. I've got this one.",
+  'I never say no to a good refund.',
+];
 
 function renderQuickPrompts() {
   const box = $('home-prompts') || $('home-prompts');
   if (!box) return;
-  box.innerHTML = QUICK.map((q, i) => `<button class="prompt ${q.cls}" data-home-quick="${i}"><b>${esc(q.title)}</b><span>${esc(q.sub)}</span></button>`).join('');
+  box.innerHTML = QUICK.map((q, i) => `<button class="chip" data-home-quick="${i}">${esc(q.label)}</button>`).join('');
 }
 
 const state = {
@@ -143,7 +155,7 @@ async function loadHealth() {
     state.health = h;
     const ok = Boolean(h.twilioConfigured);
     $('rail-dot').className = 'sdot ' + (ok ? 'ok' : 'off');
-    $('rail-status-text').textContent = ok ? 'Twilio connected' : 'Twilio not set';
+    $('rail-status-text').textContent = ok ? 'Phone line ready' : 'Phone line not set';
     const status = $('home-status');
     if (status) {
       const brain = `${h.provider || ''}${h.model ? ' · ' + String(h.model).split('/').pop() : ''}`;
@@ -161,7 +173,7 @@ async function loadHealth() {
     }
   } catch {
     $('rail-dot').className = 'sdot';
-    $('rail-status-text').textContent = 'Server offline';
+    $('rail-status-text').textContent = 'Offline';
   }
 }
 
@@ -314,12 +326,17 @@ $('home-input').addEventListener('keydown', (e) => {
 document.addEventListener('click', (e) => {
   const hp = e.target.closest('[data-home-quick]');
   if (hp) {
-    startChatWith(QUICK[Number(hp.dataset.homeQuick)].text);
+    const inp = $('home-input');
+    inp.value = QUICK[Number(hp.dataset.homeQuick)].text;
+    inp.focus();
     return;
   }
   const qc = e.target.closest('[data-quick]');
   if (qc) {
-    if (!state.streaming) sendMessage(QUICK[Number(qc.dataset.quick)].text);
+    const inp = $('chat-input');
+    inp.value = QUICK[Number(qc.dataset.quick)].text;
+    autoGrow();
+    inp.focus();
     return;
   }
   const sc = e.target.closest('[data-scroll]');
@@ -362,6 +379,13 @@ async function loadHome() {
           )
           .join('')
       : `<div class="desk-empty">No conversations yet — ask for your first call above.</div>`;
+    const last = calls?.[0];
+    const lastLine = $('home-last');
+    if (lastLine) {
+      lastLine.innerHTML = last
+        ? `<a href="#/call/${esc(last.id)}">Last call: ${esc((last.callee || 'Call').replace(/ customer care$/i, ''))}${last.reference ? ` · ticket ${esc(last.reference)}` : ''} →</a>`
+        : '';
+    }
     const callBox = $('home-recent');
     callBox.innerHTML = calls?.length ? calls.slice(0, 3).map(callItem).join('') : `<div class="desk-empty">No calls yet.</div>`;
   } catch {}
@@ -378,14 +402,15 @@ async function loadHomeFollowups() {
       return;
     }
     strip.innerHTML = `<div class="followups-head">
-        <div><b>Things to take care of</b><span>${openFollowups.length} follow-up${openFollowups.length === 1 ? '' : 's'} from your calls</span></div>
-        <button class="ghost sm" id="home-ask-today">Ask AI what to do →</button>
-      </div>
-      <div class="followups-list">${openFollowups.map((f) => `<div class="followup-pill">${esc(maskPhones(f.text))}</div>`).join('')}</div>`;
+        <img class="milo-bust xs" src="img/milo/face-neutral.webp" alt="" />
+        <div><b>One small thing left for you, whenever you're ready.</b><span>${esc(maskPhones(openFollowups[0].text))}${openFollowups.length > 1 ? ` · +${openFollowups.length - 1} more` : ''}</span></div>
+        <button class="ghost sm" id="home-ask-today">Let Milo help →</button>
+      </div>`;
     strip.classList.remove('hidden');
     $('home-ask-today').addEventListener('click', () =>
       startChatWith('What should I take care of today? Look at what you know about me and my follow-ups, and suggest the calls worth making.')
     );
+    return;
   } catch {
     strip.classList.add('hidden');
   }
@@ -610,8 +635,8 @@ function messageEl(m) {
   }
   if (!inner.trim()) return '';
   return `<div class="msg assistant">
-    ${miloAvatar()}
-    <div class="ai-body">${inner}</div>
+    ${miloAvatar('', moodForText(m.text || ''))}
+    <div class="ai-body"><div class="ai-name">Milo</div>${inner}</div>
   </div>`;
 }
 
@@ -624,12 +649,11 @@ function renderMessages() {
   }
   if (!chat.messages.length) {
     box.innerHTML = `<div class="chat-empty">
-      <img class="flora-hero" src="img/flora-full.png" alt="Milo, a little golden dragon" />
-      <div class="eyebrow">Milo · your call concierge</div>
-      <h2>Hi, I'm Milo. What call do you need <em>made</em>?</h2>
-      <p class="muted">Tell me who to call, what you want, and anything it must never share. I'll draft the plan and show it here for you to confirm.</p>
-      <div class="quick-cards">
-        ${QUICK.slice(0, 4).map((q, i) => `<button class="quick-card ${q.cls}" data-quick="${i}"><b>${esc(q.title)}</b><span>${esc(q.sub)}</span></button>`).join('')}
+      <img class="milo-bust" src="img/milo/face-smile.webp" alt="Milo, a little golden dragon" />
+      <h2>Hi, I'm Milo.</h2>
+      <p class="muted">Tell me what's going on — I'll take care of the call.</p>
+      <div class="chips">
+        ${QUICK.map((q, i) => `<button class="chip" data-quick="${i}">${esc(q.label)}</button>`).join('')}
       </div>
     </div>`;
     return;
@@ -650,7 +674,7 @@ function addLiveAssistant() {
     'beforeend',
     `<div class="msg assistant" id="live-msg">
       ${miloAvatar()}
-      <div class="ai-body"><div class="ai-err"></div></div>
+      <div class="ai-body"><div class="ai-name">Milo</div><div class="ai-err"></div><div class="ai-thinking" aria-label="Milo is thinking"><span></span><span></span><span></span></div></div>
     </div>`
   );
   const el = $('live-msg');
@@ -720,9 +744,13 @@ function liveInsertBeforeErr(live, html) {
   return live.errEl.previousElementSibling;
 }
 
-function makeHandlers(live) {
+function makeHandlers(live, { skipUser = false } = {}) {
   return {
-    user: (d) => appendUserBubble(d.message.text),
+    user: (d) => {
+      if (skipUser) return;
+      // Card actions add the person's line after Milo's live bubble exists: put it before.
+      live.el.insertAdjacentHTML('beforebegin', messageEl({ role: 'user', text: d.message.text }));
+    },
     delta: (d) => {
       if (!live.curTextEl) {
         live.curTextEl = document.createElement('div');
@@ -802,7 +830,7 @@ async function sendMessage(text) {
   state.abort = new AbortController();
   let stopped = false;
   try {
-    await streamPost(`/api/chats/${state.chat.id}/messages`, { text }, makeHandlers(live), state.abort.signal);
+    await streamPost(`/api/chats/${state.chat.id}/messages`, { text }, makeHandlers(live, { skipUser: true }), state.abort.signal);
   } catch (e) {
     if (e.name === 'AbortError') stopped = true;
     else live.errEl.textContent = e.message;
@@ -860,14 +888,14 @@ $('btn-send').addEventListener('click', () => {
 function briefCardHtml(card) {
   const b = card.brief || {};
   const st = card.state || 'pending';
-  const badge = { pending: 'Awaiting your OK', confirmed: 'Calling…', simulated: 'Simulated call', cancelled: 'Not now' }[st] || '';
+  const badge = { pending: 'Waiting for your OK', confirmed: 'Calling…', simulated: 'Simulated call', cancelled: 'Not now' }[st] || '';
   const approved = (b.approvedInfo || []).map((x) => `<span class="say"><b>${esc(x.label)}</b> ${esc(x.value)}</span>`).join('');
   const actions =
     st === 'pending'
       ? `<div class="bcard-actions">
-          <button class="primary" data-card-action="confirm">Looks right — call now</button>
-          <button class="ghost" data-card-action="simulate">Try simulated call (free)</button>
-          <button class="ghost" data-card-action="edit">Edit details</button>
+          <button class="primary" data-card-action="confirm">Call now</button>
+          <button class="ghost" data-card-action="simulate">Try a simulation</button>
+          <button class="ghost" data-card-action="edit">Edit</button>
           <button class="ghost subtle" data-card-action="cancel">Not now</button>
         </div>
         <div class="bcard-edit hidden">
@@ -890,8 +918,12 @@ function briefCardHtml(card) {
       ? `<div class="bcard-actions"><button class="ghost" data-card-action="view-call" data-call-id="${esc(card.callId)}">Open call &amp; report →</button></div>`
       : '';
   return `<div class="bcard ${esc(st)}" data-card="brief">
+    <div class="bcard-say">
+      <img class="milo-bust sm" src="img/milo/${st === 'cancelled' ? 'face-neutral' : 'face-smile'}.webp" alt="" />
+      <span>${st === 'pending' ? "Here's what I'll say. Nothing goes out until you say yes." : st === 'cancelled' ? 'No problem — nothing was dialed.' : st === 'simulated' ? "Here's the plan — practicing on the simulated line." : "Here's the plan — dialing now."}</span>
+    </div>
     <div class="bcard-head">
-      ${miloAvatar('brief-av')}
+      ${miloAvatar('brief-av', 'smile')}
       <div class="bcard-who">
         <div class="brief-callee">${esc(b.callee || 'Call')}</div>
         <div class="brief-num">${b.to ? esc(prettyPhone(b.to)) : '<span class="warn">no number yet — edit to add one</span>'}${b.language && b.language !== 'en-US' ? ` · <span class="lang-tag">${esc(b.languageName || b.language)}</span>` : ''}</div>
@@ -1076,7 +1108,10 @@ async function loadPanelCall(callId) {
     if (!r || !el) return;
     const start = Date.parse(r.answeredAt || r.createdAt);
     const end = r.endedAt ? Date.parse(r.endedAt) : Date.now();
-    el.textContent = fmtTime((end - start) / 1000);
+    const txt = fmtTime((end - start) / 1000);
+    el.textContent = txt;
+    const st = $('milo-live-state');
+    if (st && /^On hold/.test(st.textContent || '')) st.textContent = `On hold ${txt}`;
   }, 1000);
 }
 
@@ -1093,7 +1128,7 @@ function transcriptHtml(r) {
       if (it.kind === 'event') return `<div class="chip-event ${esc(it.type)}">${it.type === 'dtmf' ? '⌨' : '⚑'} ${esc(it.text)}</div>`;
       const isAgent = it.role === 'agent';
       return `<div class="tline ${isAgent ? 'agent' : 'other'}">
-        <div class="who">${isAgent ? 'Call 4 Me · AI assistant' : 'Other side'} · ${esc(clock(it.at))}</div>
+        <div class="who">${isAgent ? 'Milo' : 'Other side'} · ${esc(clock(it.at))}</div>
         <div class="bubble">${esc(maskPhones(it.text))}</div></div>`;
     })
     .join('');
@@ -1108,7 +1143,26 @@ function reportCardHtml(r) {
   const refs = (rep.referenceNumbers || [])
     .map((x) => `<div class="ref"><div class="ref-label">${esc(x.label)}</div><div class="ref-value">${esc(x.value)}</div></div>`)
     .join('');
+  const done = rep.outcome === 'done';
+  const face = done ? 'face-smile.webp' : rep.outcome === 'no_answer' ? 'face-worried.webp' : 'face-neutral.webp';
+  const miloLine = done
+    ? "Done. It's handled."
+    : rep.outcome === 'no_answer'
+      ? "They didn't pick up. That's on them, not you. Want me to try again later?"
+      : "I did what I could. Here's where it stands.";
+  const ticks = (rep.referenceNumbers || []).map((x) => `<span class="tick">✓ ${esc(x.label)} <b>${esc(x.value)}</b></span>`).join('');
+  const oneLeft = rep.needsYou?.length || (rep.nextSteps || []).length ? "One small thing left for you, whenever you're ready." : '';
+  const won = done && /credit|refund|\$/i.test(rep.headline || rep.summary || '');
   return `<div class="report-card">
+    <div class="report-milo">
+      <img class="milo-bust" src="img/milo/${face}" alt="" />
+      <div class="report-milo-text">
+        <div class="report-milo-line">${esc(miloLine)}</div>
+        ${ticks ? `<div class="ticks">${ticks}</div>` : ''}
+        ${oneLeft ? `<div class="milo-left">${esc(oneLeft)}</div>` : ''}
+      </div>
+      ${won ? `<img class="dragon-coins" src="img/milo/dragon-coins.webp" alt="" />` : ''}
+    </div>
     <span class="outcome ${esc(rep.outcome)}">${esc(outcomeLabel(rep.outcome))}</span>
     <div class="report-headline">${esc(rep.headline)}</div>
     <p class="report-summary">${esc(rep.summary)}</p>
@@ -1138,6 +1192,30 @@ function reportCardHtml(r) {
   </div>`;
 }
 
+function repName(r) {
+  const lines = (r.transcript || []).filter((t) => t.role === 'other');
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const m = /\b(?:this is|I'm|I am)\s+([A-Z][a-z]+)/.exec(lines[i].text || '');
+    if (m && !/calling|northstar|sorry/i.test(m[1])) return m[1];
+  }
+  return '';
+}
+
+function miloLive(r, ended, waiting) {
+  const flags = r.flags || [];
+  const last = flags[flags.length - 1] || '';
+  if (ended) {
+    if (r.reportStatus === 'working') return { walk: 'idle', mood: 'neutral', line: 'Writing it up for you…', state: 'Wrapping up' };
+    return { walk: 'idle', mood: 'neutral', line: 'All done.', state: 'Call ended' };
+  }
+  if (r.status === 'dialing' || r.status === 'ringing') return { walk: 'run', mood: 'smile', line: "Okay, I've got this. You can go make tea.", state: r.status === 'dialing' ? 'Dialing…' : 'Ringing…' };
+  if (last && /birth|date of birth/i.test(last)) return { walk: 'idle', mood: 'worried', line: "They asked for your birthday. I didn't share it.", state: 'On the line' };
+  if (last) return { walk: 'idle', mood: 'worried', line: "They asked for something you didn't approve. I didn't share it.", state: 'On the line' };
+  if (waiting) return { walk: 'idle', mood: 'neutral', line: "Still on hold. I'm not going anywhere.", state: 'On hold' };
+  const who = repName(r);
+  return { walk: 'run', mood: 'smile', line: who ? `Talking to ${who}.` : 'On the line — I’ll handle it.', state: who ? `Talking to ${who}` : 'On the line' };
+}
+
 function renderPanel() {
   const r = state.panel.rec;
   if (!r) return;
@@ -1157,12 +1235,14 @@ function renderPanel() {
   if (ended && r.reportStatus === 'failed') statusText = 'Call ended — report could not be written';
   const items = transcriptItems(r);
   const nearBottom = body.scrollHeight - body.scrollTop - body.clientHeight < 120;
+  const ml = miloLive(r, ended, waiting);
+  const face = { neutral: 'face-neutral.webp', smile: 'face-smile.webp', worried: 'face-worried.webp' }[ml.mood];
   body.innerHTML = `<div class="plive">
-    <div class="plive-head">
-      <span class="dot ${ended ? 'ended' : waiting ? 'waiting' : ''}"></span>
-      <div class="plive-state">
-        <div class="live-status">${esc(statusText)}</div>
-        <div class="muted">${esc(b.callee || 'Calling')} · ${r.simulate ? 'simulated line' : esc(prettyPhone(r.to))}</div>
+    <div class="plive-milo ${esc(ml.mood)}">
+      <div class="milo-walk ${ml.walk}"></div>
+      <div class="plive-milo-text">
+        <div class="milo-live-line">${esc(ml.line)}</div>
+        <div class="milo-live-state"><span class="dot ${ended ? 'ended' : waiting ? 'waiting' : ''}"></span><span id="milo-live-state">${esc(ml.state)}</span><span class="muted">· ${r.simulate ? 'practice line' : esc(prettyPhone(r.to))}</span></div>
       </div>
       <div class="timer" id="panel-timer">${fmtTime(r.endedAt ? r.durationSec : (Date.now() - Date.parse(r.answeredAt || r.createdAt)) / 1000)}</div>
       ${ended ? '' : `<button class="danger sm" id="panel-hangup">End call</button>`}
@@ -1247,11 +1327,13 @@ async function loadHistory() {
   try {
     const { calls } = await (await fetch('/api/calls')).json();
     if (!calls?.length) {
-      box.innerHTML = `<div class="history-empty">
-        <b>No calls yet</b>
-        When Call 4 Me makes a call for you, it will show up here with its report and full conversation.
-        <div><a class="primary" href="#/">Start a conversation →</a></div>
+      box.innerHTML = `<div class="history-empty quest-empty">
+        <img class="dragon-coins" src="img/milo/dragon-coins.webp" alt="" />
+        <b>No calls yet.</b>
+        <span>Want to try a practice call?</span>
+        <div><button class="primary" id="try-practice">Try a practice call</button></div>
       </div>`;
+      $('try-practice')?.addEventListener('click', () => startChatWith('Let\'s do a practice call to Northstar Internet about my internet dropping out.'));
       return;
     }
     let html = '';
@@ -1370,6 +1452,33 @@ $('btn-test-twilio').addEventListener('click', async () => {
 });
 
 // ------------------------------------------------------------------ boot --
+
+// Milo says hi (rotates a little), and answers when you click her.
+function miloGreeting() {
+  const line = $('milo-hello-line');
+  const sub = $('milo-hello-sub');
+  if (!line || !sub) return;
+  const first = !sessionStorage.getItem('milo-met');
+  sessionStorage.setItem('milo-met', '1');
+  if (!first) {
+    line.textContent = 'Hi again.';
+    sub.textContent = 'Anything weighing on you today?';
+  }
+}
+let toastTimer = null;
+function miloSays(text) {
+  const t = $('milo-toast');
+  if (!t) return;
+  t.textContent = text;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 4200);
+}
+let lineIdx = 0;
+$('milo-hello')?.addEventListener('click', () => {
+  miloSays(MILO_LINES[lineIdx++ % MILO_LINES.length]);
+});
+miloGreeting();
 
 renderQuickPrompts();
 router();

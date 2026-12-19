@@ -46,6 +46,7 @@ Ground rules (the call assistant follows the brief; you follow the same rules):
 Remembering and suggesting — this is the heart of the workbench:
 - You are not a one-off assistant: you get to know this person over time. When they tell you something about themselves, their preferences, the companies and account numbers they deal with, their rules ("never share my date of birth"), or their situation ("my internet has been down since Monday"), keep it quietly with the remember tool (facts). Don't announce every note; just use what you know.
 - When they say something is handled, finished or no longer needed, close the matching follow-up with remember (doneFollowupIds or dismissFollowupIds).
+- If the person describes a current problem and the call that fixes it is obvious (for example their internet is down and you know their provider), do NOT show a suggestion card: say which company you would call, confirm the details you remember (step 3 above), and ask what outcome they want if it is unclear. Use suggest_calls when they ask what to take care of, or when several different calls could help.
 - Listen for everyday problems that a phone call could fix: a service that's broken, a bill that's wrong, a subscription to cancel, a move, an appointment, a refund they're owed, a follow-up that's due. Offer proactively — call suggest_calls with 1 to 3 concrete suggestions (title, reason, and a complete request text that could become a call brief). Then add one short line inviting them to pick one. Never draft a brief until they pick.
 - When they ask "what should I take care of?", "what do I need to do?" or similar, look at the profile and open follow-ups in your context and propose calls with suggest_calls.
 - If they tell you their name, also call update_settings so the caller says it.
@@ -502,7 +503,7 @@ export function pushUserMessage(chat, text) {
 export async function runCardAction(chat, action, ctx) {
   const emit = ctx.emit;
   const card = [...chat.messages].reverse().flatMap((m) => m.cards || []).find((c) => c.kind === 'brief');
-  const userText = action === 'simulate' ? 'Try a simulated call (free).' : action === 'cancel' ? "Not now — don't call." : 'Looks right — call now.';
+  const userText = action === 'simulate' ? 'Try a simulation.' : action === 'cancel' ? "Not now — don't call." : 'Call now.';
   const userMsg = pushUserMessage(chat, userText);
   emit('user', { message: userMsg });
 

@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="icon" type="image/png" href="img/favicon.png" />
-  <link rel="stylesheet" href="styles.css?v=10" />
+  <link rel="stylesheet" href="styles.css?v=19" />
 </head>
 <body>
   <!-- Mobile top bar (narrow screens) ------------------------------------- -->
@@ -96,86 +96,24 @@
             <a href="#why" data-scroll="why">Why it exists</a>
             <a href="#how-it-works" data-scroll="how-it-works">How it works</a>
           </div>
-          <a class="primary" href="#/app">Open the workbench →</a>
+          <a class="primary" href="#/app">Open the app →</a>
         </div>
 
         <div class="land-body">
-          <div class="hero2">
-          <div class="hero2-copy">
-            <div class="eyebrow-chip"><span class="pulse"></span> Your phone-call concierge</div>
-            <h1>The calls you'd rather not make — <em>handled.</em></h1>
-            <p class="lede2">Hold music. “Press 1 for billing.” Asking a big company for the refund you're owed. Tell it what you need in your own words — it plans the call, shows you the plan, makes the call, and sends you a report.</p>
-            <div class="landing-cta">
-              <a class="primary big" href="#/app">Open the workbench →</a>
-              <a class="ghost big" href="#how-it-works" data-scroll="how-it-works">See how it works</a>
+          <div class="hero3">
+            <div class="hero3-copy">
+              <h1>The calls you'd rather not make — <em>handled.</em></h1>
+              <p class="lede3">Tell Milo what you need. He plans the call, makes it, and reports back.</p>
+              <a class="primary big" href="#/app">Open Call 4 Me →</a>
             </div>
-            <div class="landing-trust">Free to rehearse on the simulated hotline · nothing is dialed until you say yes</div>
+            <div class="hero3-milo">
+              <video class="milo-idle" autoplay muted loop playsinline poster="img/milo/chibi.webp">
+                <source src="img/milo/idle.webm" type="video/webm" />
+                <img src="img/milo/chibi.webp" alt="Milo, a little golden dragon" />
+              </video>
+              <div class="milo-say">I'll make that call for you.</div>
+            </div>
           </div>
-
-          <div class="hero2-art" aria-hidden="true">
-            <svg viewBox="0 0 560 540" class="hero-svg" role="img" aria-label="A phone showing Call 4 Me booking a repair appointment">
-              <circle cx="318" cy="270" r="228" fill="#DCD6FF"/>
-              <circle cx="486" cy="104" r="58" fill="#FFD86B"/>
-              <circle cx="74" cy="440" r="46" fill="#C8F169"/>
-              <path d="M60 96l7 18 18 7-18 7-7 18-7-18-18-7 18-7z" fill="#16151B"/>
-              <path d="M512 250l5 13 13 5-13 5-5 13-5-13-13-5 13-5z" fill="#16151B"/>
-              <path d="M120 260l4 10 10 4-10 4-4 10-4-10-10-4 10-4z" fill="#16151B"/>
-
-              <!-- phone -->
-              <g transform="rotate(-4 286 276)">
-                <rect x="168" y="86" width="252" height="404" rx="42" fill="#16151B" opacity=".14" transform="translate(10 12)"/>
-                <rect x="160" y="76" width="252" height="404" rx="42" fill="#16151B"/>
-                <rect x="170" y="86" width="232" height="384" rx="34" fill="#FFFDF8"/>
-                <rect x="252" y="98" width="68" height="14" rx="7" fill="#16151B"/>
-
-                <!-- user bubble -->
-                <rect x="246" y="134" width="138" height="58" rx="20" fill="#5B4BFF"/>
-                <text x="315" y="158" text-anchor="middle" font-family="Inter, sans-serif" font-size="13" font-weight="600" fill="#ffffff">my internet's been</text>
-                <text x="315" y="176" text-anchor="middle" font-family="Inter, sans-serif" font-size="13" font-weight="600" fill="#ffffff">down since Monday</text>
-
-                <!-- ai bubble 1 -->
-                <circle cx="196" cy="228" r="13" fill="#5B4BFF"/>
-                <text x="196" y="232.5" text-anchor="middle" font-family="Bricolage Grotesque, sans-serif" font-size="10" font-weight="800" fill="#fff">AI</text>
-                <rect x="216" y="212" width="152" height="34" rx="14" fill="#F1ECE1"/>
-                <text x="230" y="233" font-family="Inter, sans-serif" font-size="12.5" fill="#16151B">On it. Calling Northstar…</text>
-
-                <!-- tool chip -->
-                <rect x="232" y="262" width="122" height="26" rx="13" fill="#FFE8A3"/>
-                <text x="293" y="279.5" text-anchor="middle" font-family="Inter, sans-serif" font-size="11.5" font-weight="700" fill="#16151B">⌨ Pressed 2 ✓</text>
-
-                <!-- ai bubble 2 -->
-                <circle cx="196" cy="330" r="13" fill="#5B4BFF"/>
-                <text x="196" y="334.5" text-anchor="middle" font-family="Bricolage Grotesque, sans-serif" font-size="10" font-weight="800" fill="#fff">AI</text>
-                <rect x="216" y="304" width="164" height="58" rx="14" fill="#F1ECE1"/>
-                <text x="230" y="327" font-family="Inter, sans-serif" font-size="12.5" font-weight="600" fill="#16151B">Repair booked Thursday</text>
-                <text x="230" y="346" font-family="Inter, sans-serif" font-size="12.5" fill="#16151B">1–5 PM · $12 credit</text>
-
-                <!-- ticket chip -->
-                <rect x="216" y="376" width="118" height="26" rx="13" fill="#E4F5DC"/>
-                <text x="275" y="393.5" text-anchor="middle" font-family="Inter, sans-serif" font-size="11.5" font-weight="700" fill="#1F7A3E">Ticket NS-48213</text>
-
-                <!-- report bar -->
-                <rect x="216" y="418" width="164" height="34" rx="17" fill="#16151B"/>
-                <text x="298" y="439.5" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" font-weight="700" fill="#ffffff">Report ready ✓</text>
-              </g>
-
-              <!-- stickers -->
-              <g transform="rotate(-9 120 130)">
-                <rect x="24" y="104" width="196" height="50" rx="25" fill="#FF6B3D" stroke="#16151B" stroke-width="2.5"/>
-                <text x="122" y="135.5" text-anchor="middle" font-family="Bricolage Grotesque, sans-serif" font-size="18" font-weight="800" fill="#16151B">on hold? handled.</text>
-              </g>
-              <g transform="rotate(6 470 330)">
-                <image href="img/flora-full.png" x="408" y="236" width="124" height="138" />
-                <rect x="410" y="370" width="120" height="30" rx="15" fill="#16151B"/>
-                <text x="470" y="390" text-anchor="middle" font-family="Bricolage Grotesque, sans-serif" font-size="13" font-weight="800" fill="#C8F169">Milo · calls for you</text>
-              </g>
-              <g transform="rotate(6 446 460)">
-                <rect x="366" y="438" width="168" height="44" rx="22" fill="#C8F169" stroke="#16151B" stroke-width="2.5"/>
-                <text x="450" y="466" text-anchor="middle" font-family="Bricolage Grotesque, sans-serif" font-size="16" font-weight="800" fill="#16151B">you: back to life ✿</text>
-              </g>
-            </svg>
-          </div>
-        </div>
 
         <div class="marquee" aria-hidden="true">
           <div class="marquee-track">
@@ -211,6 +149,7 @@
         <section class="steps2" id="how-it-works">
           <div class="eyebrow">How it works</div>
           <h2 class="steps2-title">Three steps. Zero hold music.</h2>
+          <p class="steps2-lede">Hold music, “press 1 for billing”, the awkward refund ask — tell Milo, and he takes it from there.</p>
           <div class="steps2-grid">
             <div class="step2">
               <span class="step2-n">01</span>
@@ -234,47 +173,41 @@
           <div class="nervous-emoji">♡</div>
           <div>
             <b>Built for the nervous.</b>
-            <span>It always says it is an AI calling on your behalf. It never pretends to be you, never shares what you didn't approve, and it gets to know you over time — so you never have to repeat yourself.</span>
+            <span>It always says it is an AI calling on your behalf. It never pretends to be you, never shares what you didn't approve.</span>
           </div>
         </div>
 
         
           <div class="landing-end">
             <h2>Your next phone call? <em>Already handled.</em></h2>
-            <a class="primary big" href="#/app">Open the workbench →</a>
-            <p class="landing-fine">Call 4 Me never pretends to be you, never shares what you didn't approve, and always says it is an AI calling on your behalf.</p>
+            <a class="primary big" href="#/app">Open Call 4 Me →</a>
           </div>
         </div>
       </section>
 
 <section id="view-home" class="view">
-        <div class="wb-home">
-          <div class="eyebrow">Your calling workbench</div>
-          <h1>What call do you need <em>made</em>?</h1>
-          <p class="lede-sm wb-lede">Tell me in your own words — who to call, what you need, and anything it must never share. I'll plan the call, show you the plan, make the call, and write you a report.</p>
+        <div class="wb-home2">
+          <div class="milo-hello" id="milo-hello" title="Say hi to Milo">
+            <img class="flora-hero" src="img/milo/chibi.webp" alt="Milo, a little golden dragon" />
+            <div class="hello-bubble">
+              <img class="hello-face" src="img/milo/px-smile.webp" alt="" />
+              <div>
+                <b id="milo-hello-line">Hi, I'm Milo.</b>
+                <span id="milo-hello-sub">Which call can I take off your plate?</span>
+              </div>
+            </div>
+          </div>
+          <div class="milo-toast" id="milo-toast"></div>
           <div class="launch-input">
-            <textarea id="home-input" rows="3" placeholder="e.g. My internet has been down since Monday. Call Northstar at +1 332 237 2143, get a repair appointment and a credit. My account is 4471-2290. Don't give my date of birth."></textarea>
-            <div class="launch-foot">
-              <span class="launch-hint">Free to rehearse on the simulated hotline · nothing is dialed until you say yes</span>
-              <button id="home-send" class="primary big">Plan it with AI →</button>
-            </div>
+            <textarea id="home-input" rows="2" placeholder="Tell Milo what's going on…"></textarea>
+            <button id="home-send" class="send" title="Send" aria-label="Send">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+            </button>
           </div>
-          <div class="prompt-label">Or start from here</div>
-          <div class="prompts" id="home-prompts"></div>
-
+          <div class="chips" id="home-prompts"></div>
+          <div class="home-last" id="home-last"></div>
           <div class="followups-strip hidden" id="home-followups"></div>
-          <div id="home-status" class="home-status"></div>
-
-          <div class="desk">
-            <div class="desk-col">
-              <h3>Recent conversations</h3>
-              <div id="home-chats" class="desk-list"></div>
-            </div>
-            <div class="desk-col">
-              <h3>Recent calls</h3>
-              <div id="home-recent" class="desk-list"></div>
-            </div>
-          </div>
+          <div hidden><div id="home-status"></div><div id="home-chats"></div><div id="home-recent"></div></div>
         </div>
       </section>
 
@@ -305,7 +238,6 @@
                   <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
                 </button>
               </div>
-              <div class="composer-note">It always says it is an AI calling on your behalf · nothing is dialed until you confirm</div>
             </div>
           </div>
 
@@ -477,6 +409,6 @@
     </main>
   </div>
 
-  <script src="app.js?v=10" type="module"></script>
+  <script src="app.js?v=19" type="module"></script>
 </body>
 </html>

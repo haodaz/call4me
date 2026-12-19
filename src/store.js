@@ -92,6 +92,7 @@ function summary(rec) {
     status: !['ended', 'failed'].includes(rec.status) && Date.now() - Date.parse(rec.createdAt) > 30 * 60 * 1000 ? 'ended' : rec.status,
     outcome: rec.report?.outcome || null,
     headline: rec.report?.headline || null,
+    reference: rec.report?.referenceNumbers?.[0]?.value || null,
     durationSec: rec.durationSec,
   };
 }

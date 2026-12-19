@@ -12,14 +12,12 @@ export function announceCallEnd(callId) {
     if (!rec || !chat || !rec.report) return;
     const rep = rec.report;
     const lines = [];
-    lines.push(`The call has ended — ${OUTCOME_WORD[rep.outcome] || rep.outcome || 'finished'}: ${rep.headline}`);
-    if (rep.needsYou?.length) lines.push(`One thing needs you: ${rep.needsYou[0]}`);
-    const learned = readProfile().followups.filter((f) => f.source === `call:${callId}` && f.status === 'open');
-    if (learned.length) {
-      lines.push(`I added ${learned.length === 1 ? 'a follow-up' : `${learned.length} follow-ups`} to Things to take care of: ${learned.map((f) => f.text).join(' ')}`);
-    }
-    lines.push('The full report is in the panel. Want me to follow up or make another call? Just say so.');
-    const text = lines.join('\n\n');
+    if (rep.outcome === 'done') lines.push("Done. It's handled.");
+    else if (rep.outcome === 'no_answer') lines.push("They didn't pick up. That's on them, not you. Want me to try again later?");
+    else lines.push(`I did what I could — here's where it stands: ${rep.headline}`);
+    if (rep.needsYou?.length) lines.push("One small thing left for you, whenever you're ready.");
+    if ((rec.durationSec || 0) > 90) lines.push('That was a long one. Thank you for letting me take it.');
+    const text = lines.join(' ');
     chat.messages.push({ id: newMessageId(), role: 'assistant', text, at: new Date().toISOString(), toolCalls: [], cards: [], kind: 'call_note', callId });
     chat.history.push({ role: 'assistant', content: text });
     persist(chat);
