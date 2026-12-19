@@ -36,7 +36,7 @@ const dayLabel = (iso) => {
 const outcomeLabel = (o) => ({ done: 'Done', partial: 'Partly done', not_done: 'Not done', no_answer: 'No answer' }[o] || o);
 
 const QUICK = [
-  { cls: 'p1', title: 'Internet down — repair & credit', sub: 'Call Northstar, book a technician and get money back', text: "My internet has been down since Monday. Call Northstar Internet at +1 332 237 2143, get a repair appointment and a credit for the days it was out. My account number is 4471-2290 and my name is Elodie Hart. Don't give my date of birth." },
+  { cls: 'p1', title: 'Internet down — repair & credit', sub: 'Call Northstar, book a technician and get money back', text: "My internet has been dropping out since Monday. Please call Northstar Internet customer care, get a technician visit and a credit for the days it was out. Don't give them my date of birth." },
   { cls: 'p2', title: 'What calls did I make?', sub: 'Look up your history and open a report', text: 'What calls did I make? Show me the latest one and its report.' },
   { cls: 'p3', title: 'Is my phone service connected?', sub: 'Check Twilio, the calling number and the tunnel', text: 'Is my phone service connected? Check Twilio and my calling number.' },
   { cls: 'p4', title: 'What should I take care of today?', sub: 'Let it read your follow-ups and suggest the next calls', text: 'What should I take care of today? Look at what you know about me and my follow-ups, and suggest the calls worth making.' },
@@ -1357,7 +1357,7 @@ $('btn-test-twilio').addEventListener('click', async () => {
     const res = await fetch('/api/settings/test-twilio', { method: 'POST' });
     const data = await res.json();
     if (data.ok) {
-      msg.textContent = `Twilio answered: account “${data.accountName || 'ok'}” (${data.status || 'active'}). Save first if you just typed new details.`;
+      msg.textContent = `Twilio answered: account ${data.status || 'active'}. Save first if you just typed new details.`;
       msg.className = 'settings-msg ok';
     } else {
       msg.textContent = `Twilio says no: ${data.error}`;

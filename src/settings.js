@@ -163,7 +163,7 @@ export async function testTwilio() {
     });
     const payload = await res.json().catch(() => ({}));
     if (!res.ok) return { ok: false, error: payload?.message || `Twilio answered ${res.status}` };
-    return { ok: true, accountName: payload.friendly_name || '', status: payload.status || '' };
+    return { ok: true, status: payload.status || '' };
   } catch (err) {
     return { ok: false, error: err.name === 'TimeoutError' ? 'Twilio did not answer in time.' : err.message };
   }

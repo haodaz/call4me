@@ -71,19 +71,33 @@ export async function runSimulation({ brief, holdSeconds = 5, chatId = null }) {
   // The rep answers each completed caller turn (unless the caller hung up).
   async function repLoop() {
     let seen = 0;
+    let lastLen = 0;
+    let quietSince = Date.now();
+    let nudges = 0;
     while (!finished) {
       await sleep(250);
       if (finished || !repActive) continue;
+      if (rec.transcript.length !== lastLen) {
+        lastLen = rec.transcript.length;
+        quietSince = Date.now();
+      }
       const agentLines = rec.transcript.filter((m) => m.role === 'agent');
-      if (agentLines.length <= seen) continue;
+      // The caller stayed silent after Dana spoke (e.g. Dana said "one moment"
+      // and the caller politely waited): after a few quiet seconds Dana goes on,
+      // as a real rep would.
+      const lastIsRep = rec.transcript.length && rec.transcript[rec.transcript.length - 1].role !== 'agent';
+      const stalled = lastIsRep && agentLines.length <= seen && !session.busy && Date.now() - quietSince > 3500 && nudges < 4;
+      if (agentLines.length <= seen && !stalled) continue;
       // Wait for the caller to be quiet (turn finished, not mid-speech)
       await sleep(400);
       if (finished || session.busy) continue;
+      if (stalled) nudges++;
       seen = agentLines.length;
       rep.messages = rec.transcript.slice(-20).map((m) => ({
         role: m.role === 'agent' ? 'user' : 'assistant',
         content: m.text,
       }));
+      if (stalled) rep.messages.push({ role: 'user', content: '(The caller is waiting quietly on the line. Continue: finish what you were doing and say the next thing.)' });
       let reply;
       for (let attempt = 1; attempt <= 3; attempt++) {
         try {

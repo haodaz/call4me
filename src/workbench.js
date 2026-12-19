@@ -245,7 +245,7 @@ async function runTool(name, input, ctx) {
         result: r,
         ok: r.ok,
         label: 'Tested Twilio connection',
-        summary: r.ok ? `Connected — account “${r.accountName}” (${r.status})` : r.error,
+        summary: r.ok ? `Connected — Twilio account ${r.status || 'active'}` : r.error,
       };
     }
     case 'list_calls': {
